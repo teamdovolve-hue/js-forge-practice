@@ -1,6 +1,7 @@
-import { SYLLABUS_GROUPS } from "./data/syllabus.js?v=7";
-import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js?v=7";
-import { QUIZZES } from "./data/quizzes.js?v=7";
+import { SYLLABUS_GROUPS } from "./data/syllabus.js?v=8";
+import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js?v=8";
+import { QUIZZES } from "./data/quizzes.js?v=8";
+import { ROADMAP_PHASES } from "./data/roadmap.js?v=8";
 import {
   runInSandbox,
   gradeChallenge,
@@ -10,9 +11,19 @@ import {
   formatTestInputs,
   rewriteScratchInputs,
   valuesEqual
-} from "./runner.js?v=7";
+} from "./runner.js?v=8";
 
 const STORAGE_KEY = "js_forge_progress_v1";
+
+function getDefaultRoadmapChecked() {
+  const map = {};
+  ROADMAP_PHASES.forEach((phase) => {
+    phase.items.forEach((item) => {
+      if (item.defaultDone) map[item.id] = true;
+    });
+  });
+  return map;
+}
 
 const DEFAULT_STATE = {
   mode: "challenges",
@@ -26,14 +37,21 @@ const DEFAULT_STATE = {
   solvedDrills: [],
   quizFilter: "all",
   quizIndex: 0,
-  quizAnswers: {}
+  quizAnswers: {},
+  roadmapChecked: getDefaultRoadmapChecked(),
+  roadmapFilter: "all"
 };
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_STATE);
-    return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return {
+      ...structuredClone(DEFAULT_STATE),
+      ...parsed,
+      roadmapChecked: parsed.roadmapChecked ?? getDefaultRoadmapChecked()
+    };
   } catch {
     return structuredClone(DEFAULT_STATE);
   }
@@ -58,13 +76,27 @@ const views = {
   challenges: document.getElementById("view-challenges"),
   drills: document.getElementById("view-drills"),
   quizzes: document.getElementById("view-quizzes"),
-  terminal: document.getElementById("view-terminal")
+  terminal: document.getElementById("view-terminal"),
+  roadmap: document.getElementById("view-roadmap")
 };
 
 // Stats
 const statChallenges = document.getElementById("stat-challenges");
 const statDrills = document.getElementById("stat-drills");
 const statQuizzes = document.getElementById("stat-quizzes");
+const statRoadmap = document.getElementById("stat-roadmap");
+
+function getRoadmapCounts() {
+  let total = 0;
+  let done = 0;
+  ROADMAP_PHASES.forEach((p) => {
+    p.items.forEach((item) => {
+      total++;
+      if (state.roadmapChecked[item.id]) done++;
+    });
+  });
+  return { total, done };
+}
 
 function updateStats() {
   statChallenges.textContent = `${state.solvedChallenges.length}/${CHALLENGES.length}`;
@@ -73,6 +105,8 @@ function updateStats() {
     (q) => state.quizAnswers[q.id] === q.correctIndex
   ).length;
   statQuizzes.textContent = `${correctQuizzes}/${QUIZZES.length}`;
+  const rm = getRoadmapCounts();
+  statRoadmap.textContent = `${rm.done}/${rm.total}`;
 }
 
 function switchMode(mode) {
@@ -1106,6 +1140,136 @@ replInput.addEventListener("keydown", (e) => {
 });
 
 // ==========================================
+// MODE 5: COMPLETE ROADMAP
+// ==========================================
+const roadmapPhasesContainer = document.getElementById("roadmap-phases-container");
+const roadmapOverallText = document.getElementById("roadmap-overall-text");
+const roadmapOverallBar = document.getElementById("roadmap-overall-bar");
+const roadmapFilterBtns = document.querySelectorAll("[data-rm-filter]");
+
+function renderRoadmapView() {
+  const { total, done } = getRoadmapCounts();
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  roadmapOverallText.textContent = `${done} / ${total} completed (${pct}%)`;
+  roadmapOverallBar.style.width = `${pct}%`;
+
+  roadmapFilterBtns.forEach((b) => {
+    const active = b.dataset.rmFilter === state.roadmapFilter;
+    b.classList.toggle("active", active);
+    b.classList.toggle("btn-secondary", active);
+    b.classList.toggle("btn-ghost", !active);
+  });
+
+  roadmapPhasesContainer.innerHTML = "";
+  ROADMAP_PHASES.forEach((phase) => {
+    const phaseTotal = phase.items.length;
+    const phaseDone = phase.items.filter((it) => state.roadmapChecked[it.id]).length;
+    const phasePct = phaseTotal > 0 ? Math.round((phaseDone / phaseTotal) * 100) : 0;
+
+    const visibleItems = phase.items.filter((it) => {
+      const checked = Boolean(state.roadmapChecked[it.id]);
+      if (state.roadmapFilter === "done") return checked;
+      if (state.roadmapFilter === "next") return !checked;
+      return true;
+    });
+
+    if (visibleItems.length === 0) return;
+
+    const card = document.createElement("div");
+    card.className = "phase-card";
+    card.innerHTML = `
+      <div class="phase-header">
+        <div>
+          <h2>${escapeHtml(phase.title)}</h2>
+          <p>${escapeHtml(phase.subtitle)}</p>
+        </div>
+        <div class="phase-stat-wrap">
+          <span class="phase-count">${phaseDone}/${phaseTotal}</span>
+          <div class="phase-mini-track">
+            <div class="phase-mini-fill" style="width: ${phasePct}%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="phase-items"></div>
+    `;
+
+    const listEl = card.querySelector(".phase-items");
+    visibleItems.forEach((item) => {
+      const checked = Boolean(state.roadmapChecked[item.id]);
+      const row = document.createElement("div");
+      row.className = `roadmap-row${checked ? " checked" : ""}`;
+      row.innerHTML = `
+        <button
+          class="tick-btn"
+          type="button"
+          aria-pressed="${String(checked)}"
+          aria-label="Mark ${escapeHtml(item.title)} as completed"
+          title="${checked ? "Marked completed (click to uncheck)" : "Click to tick as completed"}"
+        >✓</button>
+        <div class="roadmap-row-body">
+          <div class="roadmap-row-top">
+            <span class="chapter-tag">${escapeHtml(item.code)}</span>
+            <span class="roadmap-row-title">${escapeHtml(item.title)}</span>
+          </div>
+          <p class="roadmap-why">${escapeHtml(item.why)}</p>
+        </div>
+        <div class="roadmap-row-actions">
+          <span class="source-pill">${escapeHtml(item.source)}</span>
+          ${
+            item.hasPractice
+              ? '<button class="btn btn-secondary btn-xs btn-rm-practice" type="button">Practice →</button>'
+              : checked
+              ? '<span class="practice-ready-pill">Done · Ready for Practice</span>'
+              : ""
+          }
+        </div>
+      `;
+
+      row.querySelector(".tick-btn").addEventListener("click", () => {
+        if (state.roadmapChecked[item.id]) {
+          delete state.roadmapChecked[item.id];
+        } else {
+          state.roadmapChecked[item.id] = true;
+        }
+        saveState();
+        updateStats();
+        renderRoadmapView();
+      });
+
+      const pracBtn = row.querySelector(".btn-rm-practice");
+      if (pracBtn) {
+        pracBtn.addEventListener("click", () => switchMode("challenges"));
+      }
+
+      listEl.appendChild(row);
+    });
+
+    roadmapPhasesContainer.appendChild(card);
+  });
+
+  if (roadmapPhasesContainer.children.length === 0) {
+    roadmapPhasesContainer.innerHTML = `<div class="roadmap-overview-card"><p class="term-muted" style="margin:0">No topics match this filter yet.</p></div>`;
+  }
+}
+
+roadmapFilterBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.roadmapFilter = btn.dataset.rmFilter;
+    saveState();
+    renderRoadmapView();
+  });
+});
+
+document.getElementById("btn-reset-roadmap").addEventListener("click", () => {
+  if (confirm("Reset roadmap tick marks back to your Ch. 1.1 – 2.11 baseline?")) {
+    state.roadmapChecked = getDefaultRoadmapChecked();
+    saveState();
+    updateStats();
+    renderRoadmapView();
+  }
+});
+
+// ==========================================
 // ROADMAP MODAL
 // ==========================================
 const roadmapModal = document.getElementById("roadmap-modal");
@@ -1153,6 +1317,7 @@ document.getElementById("btn-reset-progress").addEventListener("click", () => {
     renderCurrentChallenge();
     renderDrill();
     renderQuiz();
+    renderRoadmapView();
     roadmapModal.hidden = true;
   }
 });
@@ -1184,3 +1349,4 @@ renderChallengeList();
 renderCurrentChallenge();
 renderDrill();
 renderQuiz();
+renderRoadmapView();
