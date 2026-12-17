@@ -1,3 +1,13 @@
+import {
+  tokenizeJs,
+  checkDeclarationSpec,
+  findDeclarations,
+  findFunctionCalls,
+  hasOperator,
+  hasKeyword,
+  checkStringArg
+} from "../drillValidator.js";
+
 export const CHALLENGES = [
   {
     id: "ch-1",
@@ -1338,14 +1348,27 @@ export const SYNTAX_DRILLS = [
     title: "Enable Strict Mode Properly",
     prompt: 'Write the exact directive at the top of a script that turns on modern strict mode, then declare a constant `MAX_USERS` with value `100`.',
     starterCode: "",
-    hint: 'Start line 1 with `"use strict";` and use `const` for the constant.',
+    hint: 'Start line 1 with `"use strict";` (single or double quotes both work) and use `const` for the constant.',
     answer: `"use strict";\nconst MAX_USERS = 100;`,
-    validate: (code) => {
-      const hasStrict = /["']use strict["']\s*;?/.test(code);
-      const hasConst = /\bconst\s+MAX_USERS\s*=\s*100\b/.test(code);
-      if (!hasStrict) return { ok: false, msg: 'Missing `"use strict";` directive.' };
-      if (!hasConst) return { ok: false, msg: "Declare `const MAX_USERS = 100;`." };
-      return { ok: true, msg: 'Clean! `"use strict";` must appear at the very top of the script.' };
+    validate: (code, evalResult) => {
+      const tokens = tokenizeJs(code);
+      const strictIdx = tokens.findIndex((t) => t.type === "string" && t.value === "use strict");
+      if (strictIdx === -1) {
+        const typoStrict = tokens.find((t) => t.type === "string" && t.value.toLowerCase().includes("strict"));
+        if (typoStrict) {
+          return { ok: false, msg: `Directive must be exactly \`"use strict"\` (you wrote \`${typoStrict.raw}\`).` };
+        }
+        return { ok: false, msg: 'Missing `"use strict"` directive (use single or double quotes).' };
+      }
+      const decl = checkDeclarationSpec(tokens, { name: "MAX_USERS", expectedKind: "const" });
+      if (!decl.ok) return decl;
+      if (strictIdx > decl.matches[0].index) {
+        return { ok: false, msg: '`"use strict"` must come at the very top BEFORE any declarations.' };
+      }
+      if (evalResult?.vars?.MAX_USERS !== 100) {
+        return { ok: false, msg: `Expected \`MAX_USERS\` to equal \`100\`, got \`${evalResult?.vars?.MAX_USERS}\`.` };
+      }
+      return { ok: true, msg: 'Clean! `"use strict"` is at the top and `MAX_USERS` is a `const`.' };
     }
   },
   {
@@ -1357,13 +1380,23 @@ export const SYNTAX_DRILLS = [
     starterCode: "",
     hint: "First line uses `let score = 10;`, second line uses `score = 25;`.",
     answer: `let score = 10;\nscore = 25;`,
-    validate: (code) => {
-      const lets = (code.match(/\blet\s+score\b/g) || []).length;
-      if (lets !== 1) return { ok: false, msg: "Declare `let score` exactly once (redeclaring causes a SyntaxError)." };
-      if (!/score\s*=\s*10/.test(code) || !/score\s*=\s*25/.test(code)) {
-        return { ok: false, msg: "Assign `10` first, then `25`." };
+    validate: (code, evalResult) => {
+      const tokens = tokenizeJs(code);
+      const decl = checkDeclarationSpec(tokens, { name: "score", expectedKind: "let" });
+      if (!decl.ok) return decl;
+      if (decl.matches.length > 1) {
+        return { ok: false, msg: "Declare `let score` only ONCE—reassign with `score = 25` without `let`." };
       }
-      return { ok: true, msg: "Exact right syntax! Redeclaring `let score` twice in the same scope would throw an error." };
+      const hasInit10 = tokens.some(
+        (t, i) => t.type === "ident" && t.value === "score" && tokens[i + 1]?.value === "=" && tokens[i + 2]?.value === "10"
+      );
+      if (!hasInit10) {
+        return { ok: false, msg: "Initialize `let score = 10` first before reassigning it to `25`." };
+      }
+      if (evalResult?.vars?.score !== 25) {
+        return { ok: false, msg: `Final value of \`score\` should be \`25\`, got \`${evalResult?.vars?.score}\`.` };
+      }
+      return { ok: true, msg: "Exact right syntax! Declared once with `let`, then reassigned cleanly." };
     }
   },
   {
@@ -1371,18 +1404,38 @@ export const SYNTAX_DRILLS = [
     chapter: "2.5",
     topic: "Template Literals",
     title: "Backtick Interpolation",
-    prompt: "Given `let lang = \"JS\";` and `let version = 2026;`, declare `let msg` using backticks so it produces `\"Learning JS in 2026\"`.",
+    prompt: 'Given `let lang = "JS";` and `let version = 2026;`, declare `let msg` using backticks so it produces `"Learning JS in 2026"`.',
     starterCode: `let lang = "JS";\nlet version = 2026;\n`,
-    hint: "Use backticks `...` and `${lang}` / `${version}`—not single or double quotes!",
+    hint: "Use backticks `...` and `${lang}` / `${version}`—not single/double quotes or `+`!",
     answer: `let lang = "JS";\nlet version = 2026;\nlet msg = \`Learning \${lang} in \${version}\`;`,
     validate: (code, evalResult) => {
-      if (!code.includes("`") || !code.includes("${")) {
-        return { ok: false, msg: "Use backticks `` `...` `` and `${...}` interpolation instead of `+`." };
+      const tokens = tokenizeJs(code);
+      const decl = checkDeclarationSpec(tokens, { name: "msg", expectedKind: "let" });
+      if (!decl.ok) return decl;
+
+      const templates = tokens.filter((t) => t.type === "template");
+      if (templates.length === 0) {
+        return { ok: false, msg: "Use backticks `` `...` `` instead of single/double quotes or `+` concatenation." };
       }
-      if (evalResult?.vars?.msg !== "Learning JS in 2026") {
-        return { ok: false, msg: `Expected msg to be "Learning JS in 2026", got ${JSON.stringify(evalResult?.vars?.msg)}.` };
+      const combinedTpl = templates.map((t) => t.value).join(" ");
+      if (/\$\([^)]*\)/.test(combinedTpl)) {
+        return { ok: false, msg: "Use `${...}` curly braces instead of `$(...)` parentheses inside template literals." };
       }
-      return { ok: true, msg: "Spot on! Remember: `${...}` only works inside backticks, not `'...'` or `\"...\"`." };
+      if (!combinedTpl.includes("${")) {
+        return { ok: false, msg: "Use `${lang}` and `${version}` interpolation inside your backtick string." };
+      }
+
+      const actual = evalResult?.vars?.msg;
+      if (actual === "Learning JS in 2026") {
+        return { ok: true, msg: "Spot on! Remember: `${...}` only works inside backticks." };
+      }
+      if (typeof actual === "string" && actual.toLowerCase() === "learning js in 2026") {
+        return {
+          ok: true,
+          tip: `Valid JS! Minor note: prompt asked for exact casing "Learning JS in 2026" (got "${actual}").`
+        };
+      }
+      return { ok: false, msg: `Expected \`msg\` to be "Learning JS in 2026", got ${JSON.stringify(actual)}.` };
     }
   },
   {
@@ -1395,9 +1448,18 @@ export const SYNTAX_DRILLS = [
     hint: "Append `n` directly to the end of an integer literal.",
     answer: `const bigNum = 9007199254740993n;`,
     validate: (code, evalResult) => {
-      if (!/\bconst\s+bigNum\s*=/.test(code)) return { ok: false, msg: "Declare `const bigNum = ...`." };
-      if (typeof evalResult?.vars?.bigNum !== "bigint") return { ok: false, msg: "`bigNum` must be of type `bigint` (add `n` at the end)." };
-      if (evalResult.vars.bigNum !== 9007199254740993n) return { ok: false, msg: "Check the exact digits: `9007199254740993n`." };
+      const tokens = tokenizeJs(code);
+      const decl = checkDeclarationSpec(tokens, { name: "bigNum", expectedKind: "const" });
+      if (!decl.ok) return decl;
+      if (typeof evalResult?.vars?.bigNum === "number") {
+        return { ok: false, msg: "Missing `n` suffix—append `n` directly to the number (`9007199254740993n`) to make it a BigInt." };
+      }
+      if (typeof evalResult?.vars?.bigNum !== "bigint") {
+        return { ok: false, msg: "`bigNum` must be a `bigint` literal ending with `n`." };
+      }
+      if (evalResult.vars.bigNum !== 9007199254740993n) {
+        return { ok: false, msg: "Check the exact digits: `9007199254740993n`." };
+      }
       return { ok: true, msg: "Nice! Regular `number` loses precision past `9007199254740991`, while `bigint` keeps every digit." };
     }
   },
@@ -1408,13 +1470,36 @@ export const SYNTAX_DRILLS = [
     title: "Prompt with Default Value",
     prompt: 'Write the syntax to store the result of `prompt` asking `"Your city?"` with default text `"Delhi"` into `let city`.',
     starterCode: "",
-    hint: "`prompt(title, defaultValue)` takes two string arguments.",
+    hint: "`prompt(title, defaultValue)` takes two string arguments (single or double quotes both work).",
     answer: `let city = prompt("Your city?", "Delhi");`,
     validate: (code) => {
-      const ok = /\blet\s+city\s*=\s*prompt\(\s*["']Your city\?["']\s*,\s*["']Delhi["']\s*\)/.test(code);
-      return ok
-        ? { ok: true, msg: "Correct! If the user clicks Cancel, `city` becomes `null`." }
-        : { ok: false, msg: 'Use `let city = prompt("Your city?", "Delhi");`.' };
+      const tokens = tokenizeJs(code);
+      const decl = checkDeclarationSpec(tokens, { name: "city", expectedKind: "let" });
+      if (!decl.ok) return decl;
+
+      const calls = findFunctionCalls(tokens, "prompt");
+      if (calls.length === 0) {
+        return { ok: false, msg: "Call `prompt(...)` and assign its return value to `let city`." };
+      }
+      const call = calls[0];
+      if (!call.closed) {
+        return { ok: false, msg: "Missing closing parenthesis `)` in `prompt(...)`." };
+      }
+      if (call.args.length < 2) {
+        return { ok: false, msg: 'Pass TWO arguments to `prompt`: the question `"Your city?"` and default `"Delhi"`.' };
+      }
+
+      const arg0 = checkStringArg(call.args[0], "Your city?", "first argument");
+      if (!arg0.ok) return arg0;
+      const arg1 = checkStringArg(call.args[1], "Delhi", "second argument");
+      if (!arg1.ok) return arg1;
+
+      const tips = [arg0.tip, arg1.tip].filter(Boolean);
+      return {
+        ok: true,
+        msg: "Correct! If the user clicks Cancel, `city` becomes `null`.",
+        tip: tips.length ? tips.join(" ") : undefined
+      };
     }
   },
   {
@@ -1427,14 +1512,27 @@ export const SYNTAX_DRILLS = [
     hint: "`let asNum = Number(raw);`, `let asBool = Boolean(raw);`, `let backToStr = String(asNum);`.",
     answer: `let raw = "0";\nlet asNum = Number(raw);\nlet asBool = Boolean(raw);\nlet backToStr = String(asNum);`,
     validate: (code, evalResult) => {
+      const tokens = tokenizeJs(code);
+      for (const varName of ["asNum", "asBool", "backToStr"]) {
+        if (findDeclarations(tokens, varName).length === 0) {
+          return { ok: false, msg: `Missing declaration for \`${varName}\`.` };
+        }
+      }
+      if (findFunctionCalls(tokens, "Number").length === 0) {
+        return { ok: false, msg: "Use explicit `Number(...)` for `asNum`." };
+      }
+      if (findFunctionCalls(tokens, "Boolean").length === 0) {
+        return { ok: false, msg: "Use explicit `Boolean(...)` for `asBool`." };
+      }
+      if (findFunctionCalls(tokens, "String").length === 0) {
+        return { ok: false, msg: "Use explicit `String(...)` for `backToStr`." };
+      }
+
       const v = evalResult?.vars || {};
-      if (!code.includes("Number(") || !code.includes("Boolean(") || !code.includes("String(")) {
-        return { ok: false, msg: "Use explicit `Number(...)`, `Boolean(...)`, and `String(...)` calls." };
-      }
-      if (v.asNum === 0 && v.asBool === true && v.backToStr === "0") {
-        return { ok: true, msg: 'Great! Notice `Number("0")` is `0`, while `Boolean("0")` is `true`!' };
-      }
-      return { ok: false, msg: "Check the three variables: `asNum` (0), `asBool` (true), `backToStr` (\"0\")." };
+      if (v.asNum !== 0) return { ok: false, msg: `Expected \`asNum\` to be \`0\`, got \`${v.asNum}\`.` };
+      if (v.asBool !== true) return { ok: false, msg: `Expected \`asBool\` to be \`true\` (from \`"0"\`), got \`${v.asBool}\`.` };
+      if (v.backToStr !== "0") return { ok: false, msg: `Expected \`backToStr\` to be \`"0"\`, got ${JSON.stringify(v.backToStr)}.` };
+      return { ok: true, msg: 'Great! Notice `Number("0")` is `0`, while `Boolean("0")` is `true`!' };
     }
   },
   {
@@ -1447,8 +1545,18 @@ export const SYNTAX_DRILLS = [
     hint: "Putting `+` directly in front of a string converts it to a number.",
     answer: `let a = "12";\nlet b = "8";\nlet sum = +a + +b;`,
     validate: (code, evalResult) => {
-      if (code.includes("Number(")) return { ok: false, msg: "Practice the unary `+` shorthand here (`+a + +b`), not `Number()`." };
-      if (evalResult?.vars?.sum !== 20) return { ok: false, msg: `Expected sum === 20, got ${evalResult?.vars?.sum}.` };
+      const tokens = tokenizeJs(code);
+      const decl = checkDeclarationSpec(tokens, { name: "sum", expectedKind: "let" });
+      if (!decl.ok) return decl;
+      if (findFunctionCalls(tokens, "Number").length > 0) {
+        return { ok: false, msg: "Practice the unary `+` shorthand here (`+a + +b`), not `Number()`." };
+      }
+      if (evalResult?.vars?.sum === "128") {
+        return { ok: false, msg: '`a + b` concatenated strings to `"128"`. Put unary `+` before both variables (`+a + +b`).' };
+      }
+      if (evalResult?.vars?.sum !== 20) {
+        return { ok: false, msg: `Expected \`sum\` to be \`20\`, got ${JSON.stringify(evalResult?.vars?.sum)}.` };
+      }
       return { ok: true, msg: "Nice! Unary `+` has higher precedence than binary `+`, so `+a + +b` converts both first." };
     }
   },
@@ -1462,10 +1570,18 @@ export const SYNTAX_DRILLS = [
     hint: "Use `**` for exponentiation and `%` for remainder.",
     answer: `let power = 2 ** 5;\nlet rem = 17 % 5;`,
     validate: (code, evalResult) => {
+      const tokens = tokenizeJs(code);
+      const pDecl = checkDeclarationSpec(tokens, { name: "power", expectedKind: "let" });
+      if (!pDecl.ok) return pDecl;
+      const rDecl = checkDeclarationSpec(tokens, { name: "rem", expectedKind: "let" });
+      if (!rDecl.ok) return rDecl;
+      if (!hasOperator(tokens, "**")) return { ok: false, msg: "Use the `**` exponentiation operator for `power`." };
+      if (!hasOperator(tokens, "%")) return { ok: false, msg: "Use the `%` remainder operator for `rem`." };
+
       const v = evalResult?.vars || {};
-      if (!code.includes("**") || !code.includes("%")) return { ok: false, msg: "Use `**` and `%` operators." };
-      if (v.power === 32 && v.rem === 2) return { ok: true, msg: "Correct! `2 ** 5` is `32` and `17 % 5` is `2`." };
-      return { ok: false, msg: "Check your values: `power` should be `32` and `rem` should be `2`." };
+      if (v.power !== 32) return { ok: false, msg: `Expected \`power\` to be \`32\`, got \`${v.power}\`.` };
+      if (v.rem !== 2) return { ok: false, msg: `Expected \`rem\` to be \`2\`, got \`${v.rem}\`.` };
+      return { ok: true, msg: "Correct! `2 ** 5` is `32` and `17 % 5` is `2`." };
     }
   },
   {
@@ -1478,10 +1594,20 @@ export const SYNTAX_DRILLS = [
     hint: "Strict equality uses three equals `===` and strict inequality uses `!==`.",
     answer: `let x = 5;\nlet y = "5";\nlet isSame = x === y;\nlet isDiff = x !== y;`,
     validate: (code, evalResult) => {
+      const tokens = tokenizeJs(code);
+      if (findDeclarations(tokens, "isSame").length === 0) return { ok: false, msg: "Missing `let isSame = ...` declaration." };
+      if (findDeclarations(tokens, "isDiff").length === 0) return { ok: false, msg: "Missing `let isDiff = ...` declaration." };
+      if (hasOperator(tokens, "==") || hasOperator(tokens, "!=")) {
+        return { ok: false, msg: "Use strict `===` and `!==` instead of loose `==` / `!=`." };
+      }
+      if (!hasOperator(tokens, "===") || !hasOperator(tokens, "!==")) {
+        return { ok: false, msg: "Include both `===` and `!==` operators." };
+      }
       const v = evalResult?.vars || {};
-      if (!code.includes("===") || !code.includes("!==")) return { ok: false, msg: "Use strict `===` and `!==`." };
-      if (v.isSame === false && v.isDiff === true) return { ok: true, msg: "Exact! Strict equality never converts types." };
-      return { ok: false, msg: "Expected `isSame = false` and `isDiff = true`." };
+      if (v.isSame !== false || v.isDiff !== true) {
+        return { ok: false, msg: "Expected `isSame = false` and `isDiff = true`." };
+      }
+      return { ok: true, msg: "Exact! Strict equality never converts types." };
     }
   },
   {
@@ -1494,11 +1620,21 @@ export const SYNTAX_DRILLS = [
     hint: "Remember parentheses around conditions: `if (temp >= 30) { ... } else if (temp >= 15) { ... } else { ... }`.",
     answer: `let temp = 18;\nlet weather;\nif (temp >= 30) {\n  weather = "Hot";\n} else if (temp >= 15) {\n  weather = "Mild";\n} else {\n  weather = "Cold";\n}`,
     validate: (code, evalResult) => {
-      if (!code.includes("if") || !code.includes("else if") || !code.includes("else")) {
-        return { ok: false, msg: "Include `if`, `else if`, and `else`." };
+      const tokens = tokenizeJs(code);
+      if (!hasKeyword(tokens, "if")) return { ok: false, msg: "Missing `if` branch." };
+      const hasElseIf = tokens.some((t, i) => t.type === "keyword" && t.value === "else" && tokens[i + 1]?.value === "if");
+      if (!hasElseIf) return { ok: false, msg: "Missing `else if` branch for `temp >= 15`." };
+      const elseCount = tokens.filter((t) => t.type === "keyword" && t.value === "else").length;
+      if (elseCount < 2) return { ok: false, msg: "Missing final `else` fallback branch." };
+
+      const w = evalResult?.vars?.weather;
+      if (w === "Mild") {
+        return { ok: true, msg: "Clean `if / else if / else` structure!" };
       }
-      if (evalResult?.vars?.weather === "Mild") return { ok: true, msg: "Clean `if / else if / else` structure!" };
-      return { ok: false, msg: 'For `temp = 18`, `weather` should end up as `"Mild"`.' };
+      if (typeof w === "string" && w.toLowerCase() === "mild") {
+        return { ok: true, tip: `Valid JS! Minor note: prompt asked for "Mild" (got "${w}").` };
+      }
+      return { ok: false, msg: `For \`temp = 18\`, \`weather\` should be "Mild", got ${JSON.stringify(w)}.` };
     }
   },
   {
@@ -1511,10 +1647,20 @@ export const SYNTAX_DRILLS = [
     hint: 'Pattern: `let access = age >= 18 ? "granted" : "denied";`',
     answer: `let age = 20;\nlet access = age >= 18 ? "granted" : "denied";`,
     validate: (code, evalResult) => {
-      if (!code.includes("?") || !code.includes(":")) return { ok: false, msg: "Use the ternary `? :` operator." };
-      if (/\bif\b/.test(code)) return { ok: false, msg: "Avoid `if` here—use `? :`." };
-      if (evalResult?.vars?.access === "granted") return { ok: true, msg: "Crisp ternary syntax!" };
-      return { ok: false, msg: 'Expected `access` to be `"granted"`.' };
+      const tokens = tokenizeJs(code);
+      if (hasKeyword(tokens, "if")) return { ok: false, msg: "Avoid `if` here—rewrite using `? :`." };
+      if (!hasOperator(tokens, "?") || !hasOperator(tokens, ":")) {
+        return { ok: false, msg: "Use the ternary `? :` operator (`condition ? truthy : falsy`)." };
+      }
+      if (findDeclarations(tokens, "access").length === 0) {
+        return { ok: false, msg: "Declare `let access = ...`." };
+      }
+      const val = evalResult?.vars?.access;
+      if (val === "granted") return { ok: true, msg: "Crisp ternary syntax!" };
+      if (typeof val === "string" && val.toLowerCase() === "granted") {
+        return { ok: true, tip: `Valid JS! Minor note: prompt asked for lowercase "granted" (got "${val}").` };
+      }
+      return { ok: false, msg: `Expected \`access\` to be "granted", got ${JSON.stringify(val)}.` };
     }
   },
   {
@@ -1522,13 +1668,17 @@ export const SYNTAX_DRILLS = [
     chapter: "2.2",
     topic: "Code Structure & ASI",
     title: "Fix the Missing Semicolon Trap",
-    prompt: 'In JS, missing a semicolon before `[` causes an error (`alert("Hi")[1]`). Add a semicolon after `let msg = "Hi"` so both statements work cleanly.',
+    prompt: 'In JS, missing a semicolon before `[` causes an error (`alert("Hi")[1]`). Add explicit semicolons after both `let msg = "Hi"` and `let count = 1 + 2`.',
     starterCode: `let msg = "Hi"\nlet count = 1 + 2`,
-    hint: "End statements explicitly with `;` to avoid Automatic Semicolon Insertion surprises.",
+    hint: "End both statements explicitly with `;`.",
     answer: `let msg = "Hi";\nlet count = 1 + 2;`,
-    validate: (code) => {
-      const semiCount = (code.match(/;/g) || []).length;
-      if (semiCount < 2) return { ok: false, msg: "End both statements with `;`." };
+    validate: (code, evalResult) => {
+      const tokens = tokenizeJs(code);
+      const semiCount = tokens.filter((t) => t.type === "punct" && t.value === ";").length;
+      if (semiCount < 2) return { ok: false, msg: "Add explicit `;` semicolons at the end of both statements." };
+      if (evalResult?.vars?.msg !== "Hi" || evalResult?.vars?.count !== 3) {
+        return { ok: false, msg: 'Keep `msg = "Hi"` and `count = 1 + 2` intact while adding semicolons.' };
+      }
       return { ok: true, msg: "Good habit! Explicit semicolons prevent subtle ASI bugs." };
     }
   },
@@ -1542,9 +1692,16 @@ export const SYNTAX_DRILLS = [
     hint: 'Chain with `||`: `const name = first || second || "Unknown";`',
     answer: `let first = "";\nlet second = "Guest";\nconst name = first || second || "Unknown";`,
     validate: (code, evalResult) => {
-      if (!code.includes("||")) return { ok: false, msg: "Use the logical OR `||` operator." };
-      if (evalResult?.vars?.name === "Guest") return { ok: true, msg: "Nice! `||` stops at the first truthy value (`\"Guest\"`)." };
-      return { ok: false, msg: 'Expected `name` to equal `"Guest"`.' };
+      const tokens = tokenizeJs(code);
+      const decl = checkDeclarationSpec(tokens, { name: "name", expectedKind: "const" });
+      if (!decl.ok) return decl;
+      if (!hasOperator(tokens, "||")) return { ok: false, msg: "Use the logical OR `||` operator." };
+      const val = evalResult?.vars?.name;
+      if (val === "Guest") return { ok: true, msg: 'Nice! `||` stops at the first truthy value (`"Guest"`).' };
+      if (typeof val === "string" && val.toLowerCase() === "guest") {
+        return { ok: true, tip: `Valid JS! Minor note: prompt used "Guest" (got "${val}").` };
+      }
+      return { ok: false, msg: `Expected \`name\` to equal "Guest", got ${JSON.stringify(val)}.` };
     }
   },
   {
@@ -1557,9 +1714,15 @@ export const SYNTAX_DRILLS = [
     hint: "Negate `isBanned` with `!isBanned` and combine using `&&`.",
     answer: `let isOnline = true;\nlet isBanned = false;\nconst canChat = isOnline && !isBanned;`,
     validate: (code, evalResult) => {
-      if (!code.includes("&&") || !code.includes("!")) return { ok: false, msg: "Use both `&&` and `!`." };
-      if (evalResult?.vars?.canChat === true) return { ok: true, msg: "Spot on! `!isBanned` flips `false` to `true`." };
-      return { ok: false, msg: "Expected `canChat` to be `true`." };
+      const tokens = tokenizeJs(code);
+      const decl = checkDeclarationSpec(tokens, { name: "canChat", expectedKind: "const" });
+      if (!decl.ok) return decl;
+      if (!hasOperator(tokens, "&&")) return { ok: false, msg: "Missing logical AND `&&` operator." };
+      if (!hasOperator(tokens, "!")) return { ok: false, msg: "Missing logical NOT `!` before `isBanned`." };
+      if (evalResult?.vars?.canChat !== true) {
+        return { ok: false, msg: `Expected \`canChat\` to be \`true\`, got \`${evalResult?.vars?.canChat}\`.` };
+      }
+      return { ok: true, msg: "Spot on! `!isBanned` flips `false` to `true`." };
     }
   }
 ];

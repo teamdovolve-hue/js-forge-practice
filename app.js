@@ -609,9 +609,18 @@ async function checkDrill() {
   }
 
   const verdict = drill.validate(code, evalRes);
-  drillFeedbackEl.hidden = false;
-  drillFeedbackEl.className = `drill-feedback ${verdict.ok ? "pass" : "fail"}`;
-  drillFeedbackEl.textContent = verdict.msg;
+
+  const renderFeedback = () => {
+    drillFeedbackEl.hidden = false;
+    drillFeedbackEl.className = `drill-feedback ${verdict.ok ? "pass" : "fail"}`;
+    drillFeedbackEl.innerHTML = `<div>${escapeHtml(verdict.msg)}</div>`;
+    if (verdict.tip) {
+      const tipEl = document.createElement("div");
+      tipEl.className = "drill-tip";
+      tipEl.textContent = `Tip: ${verdict.tip}`;
+      drillFeedbackEl.appendChild(tipEl);
+    }
+  };
 
   if (verdict.ok && !state.solvedDrills.includes(drill.id)) {
     state.solvedDrills.push(drill.id);
@@ -620,10 +629,8 @@ async function checkDrill() {
     drillSolvedBadge.hidden = false;
     renderDrill();
     drillEditor.value = code;
-    drillFeedbackEl.hidden = false;
-    drillFeedbackEl.className = "drill-feedback pass";
-    drillFeedbackEl.textContent = verdict.msg;
   }
+  renderFeedback();
 }
 
 document.getElementById("btn-check-drill").addEventListener("click", checkDrill);
