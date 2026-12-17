@@ -1,6 +1,6 @@
-import { SYLLABUS_GROUPS } from "./data/syllabus.js?v=4";
-import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js?v=4";
-import { QUIZZES } from "./data/quizzes.js?v=4";
+import { SYLLABUS_GROUPS } from "./data/syllabus.js?v=5";
+import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js?v=5";
+import { QUIZZES } from "./data/quizzes.js?v=5";
 import {
   runInSandbox,
   gradeChallenge,
@@ -8,7 +8,7 @@ import {
   formatDisplay,
   formatJsLiteral,
   formatTestInputs
-} from "./runner.js?v=4";
+} from "./runner.js?v=5";
 
 const STORAGE_KEY = "js_forge_progress_v1";
 
@@ -282,12 +282,22 @@ function renderCurrentChallenge() {
   formatGivenBlock(ch);
 
   chExamplesEl.innerHTML = "";
-  if (ch.examples && ch.examples.length > 0) {
+  if (ch.tests && ch.tests.length > 0) {
     chExamplesCard.hidden = false;
-    ch.examples.forEach((ex, idx) => {
+    ch.tests.forEach((tc, idx) => {
       const row = document.createElement("div");
       row.className = "example-row";
-      row.innerHTML = `<div class="example-case-tag">Case ${idx + 1}</div><strong>Input:</strong> ${escapeHtml(ex.input)}<br><strong>Output:</strong> ${escapeHtml(ex.output).replace(/\n/g, "<br>")}`;
+      const outText =
+        ch.testType === "log"
+          ? tc.expectedLog
+          : tc.expectedVar !== undefined
+          ? `${ch.targetVar} = ${formatDisplay(tc.expectedVar)}`
+          : tc.expectedLog;
+      row.innerHTML = `<div class="example-case-tag">Case ${idx + 1} · ${escapeHtml(
+        tc.label
+      )}</div><strong>Input:</strong> ${escapeHtml(
+        formatTestInputs(tc)
+      )}<br><strong>Output:</strong> ${escapeHtml(outText).replace(/\n/g, "<br>")}`;
       chExamplesEl.appendChild(row);
     });
   } else {
