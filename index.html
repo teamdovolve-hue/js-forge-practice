@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
@@ -80,8 +80,14 @@
               <h1 id="ch-title">Loading...</h1>
               <p id="ch-desc"></p>
 
-              <div class="example-minimal" id="ch-examples-card">
-                <div class="spec-label">Example</div>
+              <div class="spec-card" id="ch-given-card">
+                <div class="spec-label" id="ch-given-label">Already Given in Code (Sample Input)</div>
+                <pre class="spec-code" id="ch-given"></pre>
+                <div class="given-note" id="ch-given-note"></div>
+              </div>
+
+              <div class="spec-card" id="ch-examples-card">
+                <div class="spec-label">Examples (Cases Tested)</div>
                 <div id="ch-examples" class="examples-list"></div>
               </div>
 
@@ -330,6 +336,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>

@@ -1,12 +1,14 @@
-import { SYLLABUS_GROUPS } from "./data/syllabus.js";
-import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js";
-import { QUIZZES } from "./data/quizzes.js";
+import { SYLLABUS_GROUPS } from "./data/syllabus.js?v=4";
+import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js?v=4";
+import { QUIZZES } from "./data/quizzes.js?v=4";
 import {
   runInSandbox,
   gradeChallenge,
   createReplSession,
-  formatDisplay
-} from "./runner.js";
+  formatDisplay,
+  formatJsLiteral,
+  formatTestInputs
+} from "./runner.js?v=4";
 
 const STORAGE_KEY = "js_forge_progress_v1";
 
@@ -136,6 +138,10 @@ const chDiffEl = document.getElementById("ch-diff");
 const chSolvedBadge = document.getElementById("ch-solved-badge");
 const chTitleEl = document.getElementById("ch-title");
 const chDescEl = document.getElementById("ch-desc");
+const chGivenCard = document.getElementById("ch-given-card");
+const chGivenLabel = document.getElementById("ch-given-label");
+const chGivenEl = document.getElementById("ch-given");
+const chGivenNoteEl = document.getElementById("ch-given-note");
 const chExamplesCard = document.getElementById("ch-examples-card");
 const chExamplesEl = document.getElementById("ch-examples");
 const hintBoxEl = document.getElementById("hint-box");
@@ -234,6 +240,35 @@ function resetChallengeTerminal() {
   setTerminalTab("output");
 }
 
+function formatGivenBlock(ch) {
+  if (ch.fromScratch) {
+    chGivenLabel.textContent = "Blank File Mode (Nothing Pre-Defined)";
+    const sample = ch.tests[0]?.inputs || {};
+    const lines = Object.entries(sample).map(([k, v]) => `let ${k} = ${formatJsLiteral(v)};`);
+    chGivenEl.textContent = lines.join("\n") || "// Declare your variables at the top";
+    chGivenNoteEl.textContent =
+      "Nothing is injected here — declare these variables yourself at the top of solution.js. Run Tests swaps their starting values to check every case below.";
+    return;
+  }
+
+  chGivenLabel.textContent = "Already Put In For You (When You Click ▶ Run)";
+  const sample = ch.tests[0];
+  const lines = Object.entries(sample?.inputs || {}).map(
+    ([k, v]) => `let ${k} = ${formatJsLiteral(v)};`
+  );
+  if (sample?.mockPrompt !== undefined) {
+    lines.push(
+      `// prompt() returns: ${sample.mockPrompt === null ? "null" : JSON.stringify(sample.mockPrompt)}`
+    );
+  }
+  if (sample?.mockConfirm !== undefined) {
+    lines.push(`// confirm() returns: ${String(sample.mockConfirm)}`);
+  }
+  chGivenEl.textContent = lines.join("\n") || "// No extra inputs";
+  chGivenNoteEl.textContent =
+    "These variables are already defined behind the scenes — don't redeclare them with let/const. Clicking Run Tests checks all cases below.";
+}
+
 function renderCurrentChallenge() {
   const ch = getCurrentChallenge();
   chChapterEl.textContent = `Ch. ${ch.chapter}`;
@@ -244,14 +279,17 @@ function renderCurrentChallenge() {
   chTitleEl.textContent = ch.title;
   chDescEl.innerHTML = formatProseHtml(ch.description);
 
+  formatGivenBlock(ch);
+
   chExamplesEl.innerHTML = "";
-  const firstExample = ch.examples?.[0];
-  if (firstExample) {
+  if (ch.examples && ch.examples.length > 0) {
     chExamplesCard.hidden = false;
-    const row = document.createElement("div");
-    row.className = "example-row";
-    row.innerHTML = `<strong>Input:</strong> ${escapeHtml(firstExample.input)}<br><strong>Output:</strong> ${escapeHtml(firstExample.output).replace(/\n/g, "<br>")}`;
-    chExamplesEl.appendChild(row);
+    ch.examples.forEach((ex, idx) => {
+      const row = document.createElement("div");
+      row.className = "example-row";
+      row.innerHTML = `<div class="example-case-tag">Case ${idx + 1}</div><strong>Input:</strong> ${escapeHtml(ex.input)}<br><strong>Output:</strong> ${escapeHtml(ex.output).replace(/\n/g, "<br>")}`;
+      chExamplesEl.appendChild(row);
+    });
   } else {
     chExamplesCard.hidden = true;
   }
@@ -386,7 +424,7 @@ async function runChallengeSample() {
   setTerminalTab("output");
   chTermOutput.innerHTML = ch.fromScratch
     ? `<div class="term-line system">Running your script...</div>`
-    : `<div class="term-line system">Running sample (${escapeHtml(sampleTest.label)})...</div>`;
+    : `<div class="term-line system">Running with ${escapeHtml(formatTestInputs(sampleTest))}...</div>`;
 
   const res = await runInSandbox({
     code: chEditor.value,
