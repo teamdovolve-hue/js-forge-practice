@@ -5,9 +5,7 @@ import {
   runInSandbox,
   gradeChallenge,
   createReplSession,
-  formatDisplay,
-  buildSetupPreview,
-  rewriteScratchInputs
+  formatDisplay
 } from "./runner.js";
 
 const STORAGE_KEY = "js_forge_progress_v1";
@@ -20,7 +18,6 @@ const DEFAULT_STATE = {
   solvedChallenges: [],
   testAttempts: {},
   unlockedSolutions: {},
-  selectedCases: {},
   drillIndex: 0,
   solvedDrills: [],
   quizFilter: "all",
@@ -139,8 +136,7 @@ const chDiffEl = document.getElementById("ch-diff");
 const chSolvedBadge = document.getElementById("ch-solved-badge");
 const chTitleEl = document.getElementById("ch-title");
 const chDescEl = document.getElementById("ch-desc");
-const chInputsEl = document.getElementById("ch-inputs");
-const chExpectedEl = document.getElementById("ch-expected");
+const chExamplesCard = document.getElementById("ch-examples-card");
 const chExamplesEl = document.getElementById("ch-examples");
 const hintBoxEl = document.getElementById("hint-box");
 const chEditor = document.getElementById("ch-editor");
@@ -150,10 +146,6 @@ const chTestResults = document.getElementById("ch-test-results");
 const testCountBadge = document.getElementById("test-count-badge");
 const execTimeEl = document.getElementById("exec-time");
 const termTabBtns = document.querySelectorAll(".term-tab");
-const setupStripEl = document.getElementById("setup-strip");
-const setupLabelEl = document.getElementById("setup-label");
-const setupCodeEl = document.getElementById("setup-code");
-const casePillsEl = document.getElementById("case-pills");
 const btnSolution = document.getElementById("btn-solution");
 
 function getCurrentChallenge() {
@@ -205,32 +197,12 @@ function renderChallengeList() {
   });
 }
 
-function renderSetupStrip(ch) {
-  const caseIdx = Math.min(state.selectedCases[ch.id] || 0, ch.tests.length - 1);
-  state.selectedCases[ch.id] = caseIdx;
-  const tc = ch.tests[caseIdx];
-
-  setupStripEl.classList.toggle("scratch-mode", Boolean(ch.fromScratch));
-  setupLabelEl.textContent = ch.fromScratch
-    ? "Blank File Mode (0 Injected Variables)"
-    : "Hidden Setup (Injected by Test Runner)";
-
-  casePillsEl.innerHTML = "";
-  ch.tests.forEach((t, idx) => {
-    const pill = document.createElement("button");
-    pill.type = "button";
-    pill.className = `case-pill${idx === caseIdx ? " active" : ""}`;
-    pill.textContent = `Case ${idx + 1}`;
-    pill.title = t.label;
-    pill.addEventListener("click", () => {
-      state.selectedCases[ch.id] = idx;
-      saveState();
-      renderSetupStrip(ch);
-    });
-    casePillsEl.appendChild(pill);
-  });
-
-  setupCodeEl.textContent = buildSetupPreview(ch, tc);
+function formatProseHtml(text) {
+  let escaped = escapeHtml(text);
+  escaped = escaped.replace(/``([^`]+)``/g, (_, code) => `<code>${code}</code>`);
+  escaped = escaped.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
+  escaped = escaped.replace(/\*\*([^*]+)\*\*/g, (_, bold) => `<strong>${bold}</strong>`);
+  return escaped.replace(/\n/g, "<br>");
 }
 
 function isSolutionUnlocked(ch) {
@@ -254,6 +226,14 @@ function updateSolutionButton(ch) {
   }
 }
 
+function resetChallengeTerminal() {
+  testCountBadge.textContent = "";
+  execTimeEl.textContent = "";
+  chTermOutput.innerHTML = `<div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to run your code, or <strong>Run Tests</strong> (Ctrl+Shift+Enter) to check all cases.</div>`;
+  chTestResults.innerHTML = `<div class="term-muted">Click <strong>Run Tests</strong> to verify all cases.</div>`;
+  setTerminalTab("output");
+}
+
 function renderCurrentChallenge() {
   const ch = getCurrentChallenge();
   chChapterEl.textContent = `Ch. ${ch.chapter}`;
@@ -262,31 +242,28 @@ function renderCurrentChallenge() {
   chSolvedBadge.hidden = !state.solvedChallenges.includes(ch.id);
 
   chTitleEl.textContent = ch.title;
-  chDescEl.innerHTML = ch.description.replace(/\n/g, "<br>");
-  chInputsEl.textContent = ch.providedCode;
-  chExpectedEl.innerHTML = escapeHtml(ch.expectedText).replace(/\n/g, "<br>");
+  chDescEl.innerHTML = formatProseHtml(ch.description);
 
   chExamplesEl.innerHTML = "";
-  ch.examples.forEach((ex) => {
+  const firstExample = ch.examples?.[0];
+  if (firstExample) {
+    chExamplesCard.hidden = false;
     const row = document.createElement("div");
     row.className = "example-row";
-    row.innerHTML = `<strong>Input:</strong> ${escapeHtml(ex.input)}<br><strong>Output:</strong> ${escapeHtml(ex.output).replace(/\n/g, "<br>")}`;
+    row.innerHTML = `<strong>Input:</strong> ${escapeHtml(firstExample.input)}<br><strong>Output:</strong> ${escapeHtml(firstExample.output).replace(/\n/g, "<br>")}`;
     chExamplesEl.appendChild(row);
-  });
+  } else {
+    chExamplesCard.hidden = true;
+  }
 
   hintBoxEl.hidden = true;
   hintBoxEl.innerHTML = "";
 
-  renderSetupStrip(ch);
   updateSolutionButton(ch);
 
   chEditor.value = state.savedCode[ch.id] ?? ch.starterCode;
   syncLineNumbers(chEditor, chLineNumbers);
-  testCountBadge.textContent = "";
-  execTimeEl.textContent = "";
-  chTermOutput.innerHTML = `<div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to execute with the selected Case above, or <strong>Run Tests</strong> (Ctrl+Shift+Enter) to grade all cases.</div>`;
-  chTestResults.innerHTML = `<div class="term-muted">Click <strong>Run Tests</strong> to verify all edge cases.</div>`;
-  setTerminalTab("output");
+  resetChallengeTerminal();
 }
 
 chEditor.addEventListener("input", () => {
@@ -343,6 +320,7 @@ document.getElementById("btn-reset-code").addEventListener("click", () => {
   saveState();
   chEditor.value = ch.starterCode;
   syncLineNumbers(chEditor, chLineNumbers);
+  resetChallengeTerminal();
 });
 
 document.getElementById("btn-clear-term").addEventListener("click", () => {
@@ -404,27 +382,15 @@ function buildStringDiffPair(expected, actual) {
 
 async function runChallengeSample() {
   const ch = getCurrentChallenge();
-  const caseIdx = Math.min(state.selectedCases[ch.id] || 0, ch.tests.length - 1);
-  const sampleTest = ch.tests[caseIdx] || ch.tests[0];
+  const sampleTest = ch.tests[0];
   setTerminalTab("output");
-  chTermOutput.innerHTML = `<div class="term-line system">Running Case ${caseIdx + 1} (${escapeHtml(sampleTest.label)})...</div>`;
-
-  let execCode = chEditor.value;
-  let execInputs = sampleTest.inputs;
-
-  if (ch.fromScratch) {
-    const prep = rewriteScratchInputs(chEditor.value, sampleTest.inputs);
-    if (!prep.ok) {
-      appendTermLine(chTermOutput, "error", prep.error);
-      return;
-    }
-    execCode = prep.code;
-    execInputs = {};
-  }
+  chTermOutput.innerHTML = ch.fromScratch
+    ? `<div class="term-line system">Running your script...</div>`
+    : `<div class="term-line system">Running sample (${escapeHtml(sampleTest.label)})...</div>`;
 
   const res = await runInSandbox({
-    code: execCode,
-    inputs: execInputs,
+    code: chEditor.value,
+    inputs: ch.fromScratch ? {} : sampleTest.inputs,
     mockPrompt: sampleTest.mockPrompt,
     mockConfirm: sampleTest.mockConfirm,
     targetVars: ch.targetVar ? [ch.targetVar] : []

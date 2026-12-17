@@ -80,18 +80,8 @@
               <h1 id="ch-title">Loading...</h1>
               <p id="ch-desc"></p>
 
-              <div class="spec-card" id="ch-inputs-card">
-                <div class="spec-label">Provided Variables in Scope</div>
-                <pre class="spec-code" id="ch-inputs"></pre>
-              </div>
-
-              <div class="spec-card">
-                <div class="spec-label">Expected Result</div>
-                <p class="spec-text" id="ch-expected"></p>
-              </div>
-
-              <div class="spec-card" id="ch-examples-card">
-                <div class="spec-label">Sample Cases</div>
+              <div class="example-minimal" id="ch-examples-card">
+                <div class="spec-label">Example</div>
                 <div id="ch-examples" class="examples-list"></div>
               </div>
 
@@ -118,14 +108,6 @@
                 <button class="btn btn-secondary btn-sm" id="btn-run-code" type="button" title="Run code (Ctrl + Enter)">▶ Run</button>
                 <button class="btn btn-primary btn-sm" id="btn-test-code" type="button" title="Run all test cases (Ctrl + Shift + Enter)">✓ Run Tests</button>
               </div>
-            </div>
-
-            <div class="setup-strip" id="setup-strip">
-              <div class="setup-strip-head">
-                <span class="setup-label" id="setup-label">Hidden Setup (Injected by Test Runner)</span>
-                <div class="case-pills" id="case-pills"></div>
-              </div>
-              <pre class="setup-code" id="setup-code"></pre>
             </div>
 
             <div class="editor-container">

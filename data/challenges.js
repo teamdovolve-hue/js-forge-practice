@@ -16,7 +16,7 @@ export const CHALLENGES = [
     difficulty: "Warmup",
     title: "Template Literal Greeter",
     description:
-      "Build a personalized greeting string using a backtick template literal (not + concatenation) and store it in `greeting`, then log it to the console.",
+      'Using the given `userName` and `dayCount` variables, create `let greeting` equal to `"Hello, <userName>! Day <dayCount> of JS."` using a backtick template literal (not `+`), and log it with `console.log(greeting)`.',
     providedCode: `let userName = ...;\nlet dayCount = ...;`,
     expectedText:
       'Declare `let greeting` equal to `"Hello, <userName>! Day <dayCount> of JS."` and call `console.log(greeting)`.',
@@ -184,7 +184,7 @@ console.log(summary);`,
     difficulty: "Medium",
     title: "Bill & Tip Split Calculator",
     description:
-      'Inputs `billText` and `tipPercentText` arrive as strings (just like from `prompt()`), and `people` is a number. Convert the strings to numbers before adding so `"500" + 50` does NOT turn into `"50050"`. Compute `perPerson`.',
+      'You are given `billText` and `tipPercentText` as strings, plus `people` as a number. Convert the strings to numbers first, then compute `perPerson = (bill + bill * tipPercent / 100) / people` as a number.',
     providedCode: `let billText = ...;\nlet tipPercentText = ...;\nlet people = ...;`,
     expectedText:
       "`let perPerson` should equal `(bill + bill * tipPercent / 100) / people` as a number.",
@@ -776,7 +776,7 @@ console.log(message);`,
     difficulty: "Tricky",
     title: "Bug Hunt: Fix 3 Classic JS Traps",
     description:
-      "The starter code has 3 real bugs from Chapters 2.3–2.10:\n1. An undeclared variable crashes in `\"use strict\"`.\n2. String addition produces `\"10020\"` instead of `120`.\n3. Assignment `=` inside `if` breaks the condition.\nFix all 3 so `finalPrice` is computed accurately!",
+      'Fix 3 bugs in the starter code using the given `basePrice` (string), `extraFee` (number), and `isMember` (boolean): declare `subtotal` properly for `"use strict"`, convert `basePrice` with `Number()` before adding `extraFee`, and fix the `if` condition so `15` is subtracted only when `isMember === true` (stored in `finalPrice`).',
     providedCode: `let basePrice = ...; // string like "100"\nlet extraFee = ...;  // number like 20\nlet isMember = ...;  // boolean`,
     expectedText:
       "`finalPrice` should equal `Number(basePrice) + extraFee`, minus `15` if `isMember === true`.",
@@ -988,7 +988,7 @@ console.log(result);`,
     difficulty: "Medium",
     title: "From Scratch: Checkout Receipt",
     description:
-      'Start from a completely blank file! Declare these variables at the top of your script (the test runner swaps their initial values for edge cases):\n`let price = 250;`\n`let isMember = true;`\n`let hasCoupon = false;`\nAlso declare `const DISCOUNT_RATE = 0.15;`.',
+      'Start from a blank file! Declare `let price = 250;`, `let isMember = true;`, `let hasCoupon = false;`, and `const DISCOUNT_RATE = 0.15;`. Apply the 15% discount when `isMember || hasCoupon`, log `"VIP Bonus: Free Express Shipping"` if `price >= 200 && isMember` (else `"Standard Shipping"`), then log `` `Total: $${finalPrice}` `` using backticks.',
     providedCode: "// ZERO injected variables!\n// Declare `price`, `isMember`, `hasCoupon`, and `const DISCOUNT_RATE = 0.15` yourself.",
     expectedText:
       '1) If `isMember || hasCoupon`, apply the 15% discount to compute `finalPrice`; otherwise keep `price`.\n2) Log `"VIP Bonus: Free Express Shipping"` if `price >= 200 && isMember`, else log `"Standard Shipping"`.\n3) Log `` `Total: $${finalPrice}` `` using backticks.',
@@ -1049,7 +1049,7 @@ console.log(\`Total: $\${finalPrice}\`);`,
     difficulty: "Medium",
     title: "From Scratch: Signup Gatekeeper",
     description:
-      'Write everything from scratch! At the top of your script, declare:\n`let username = "Arnav";`\n`let rawAge = "19";`\n`let agreedToTerms = true;`\nConvert `rawAge` into `const age = Number(rawAge);`.',
+      'Start from a blank file! Declare `let username = "Arnav";`, `let rawAge = "19";`, `let agreedToTerms = true;`, and `const age = Number(rawAge);`. Log `"Please accept the terms"` if `!agreedToTerms`, else `` `Account created for ${username} (age ${age})` `` if `username !== "" && username !== null && age >= 13`, else `"Invalid signup details"`.',
     providedCode: "// ZERO injected variables!\n// Declare `username`, `rawAge`, `agreedToTerms`, and `const age = Number(rawAge)` yourself.",
     expectedText:
       'Log:\n- `"Please accept the terms"` if `!agreedToTerms`\n- Else if `username !== "" && username !== null && age >= 13`, log `` `Account created for ${username} (age ${age})` ``\n- Else log `"Invalid signup details"`',
@@ -1101,7 +1101,7 @@ if (!agreedToTerms) {
     difficulty: "Medium",
     title: "From Scratch: Smart Thermostat",
     description:
-      'Build a room thermostat script from blank lines! Declare:\n`let temp = 31;`\n`let isWindowOpen = false;`\n`const MAX_TEMP = 28;`',
+      'Start from a blank file! Declare `let temp = 31;`, `let isWindowOpen = false;`, and `const MAX_TEMP = 28;`. Log `"AC ON: Cooling room"` if `temp > MAX_TEMP && !isWindowOpen`, `"Close the window first!"` if `temp > MAX_TEMP && isWindowOpen`, `"Heater ON"` if `temp < 16 && !isWindowOpen`, or `"Standby"` otherwise.',
     providedCode: "// ZERO injected variables!\n// Declare `temp`, `isWindowOpen`, and `const MAX_TEMP = 28` yourself.",
     expectedText:
       'Log:\n- `"AC ON: Cooling room"` if `temp > MAX_TEMP && !isWindowOpen`\n- `"Close the window first!"` if `temp > MAX_TEMP && isWindowOpen`\n- `"Heater ON"` if `temp < 16 && !isWindowOpen`\n- `"Standby"` otherwise.',
@@ -1152,7 +1152,7 @@ if (temp > MAX_TEMP && !isWindowOpen) {
     difficulty: "Tricky",
     title: "From Scratch: Movie Entry Checker",
     description:
-      'Start from scratch! Declare:\n`let age = 15;`\n`let withAdult = true;`\n`let ticketInput = "1";`\nConvert `ticketInput` safely so `"0"` becomes `false` and `"1"` becomes `true` (`const hasTicket = Boolean(Number(ticketInput));`).',
+      'Start from a blank file! Declare `let age = 15;`, `let withAdult = true;`, and `let ticketInput = "1";`. Convert `ticketInput` with `Boolean(Number(ticketInput))` into `hasTicket`. Log `"No valid ticket"` if `!hasTicket`, else `"Entry granted"` if `age >= 18 || (age >= 13 && withAdult)`, else `"Entry denied"`.',
     providedCode: "// ZERO injected variables!\n// Declare `age`, `withAdult`, `ticketInput` yourself.",
     expectedText:
       'Log:\n- `"No valid ticket"` if `!hasTicket`\n- Else if `age >= 18 || (age >= 13 && withAdult)`, log `"Entry granted"`\n- Else log `"Entry denied"`',
@@ -1203,7 +1203,7 @@ if (!hasTicket) {
     difficulty: "Warmup",
     title: "From Scratch: Profile Fallback Banner",
     description:
-      'Practice `||` defaults from a blank file! Declare:\n`let nickname = "";`\n`let fullName = "Arnav";`\n`let role = "";`\nCompute `const displayName` (fallback chain: `nickname`, then `fullName`, then `"Anonymous"`) and `const displayRole` (fallback `"Learner"`).',
+      'Start from a blank file! Declare `let nickname = "";`, `let fullName = "Arnav";`, and `let role = "";`. Using `||`, set `const displayName` (falling back through `nickname`, `fullName`, `"Anonymous"`) and `const displayRole` (falling back to `"Learner"`), then log `` `${displayName} — ${displayRole}` ``.',
     providedCode: "// ZERO injected variables!\n// Declare `nickname`, `fullName`, and `role` yourself.",
     expectedText:
       'Log `` `${displayName} — ${displayRole}` `` (using an em-dash `—` surrounded by spaces).',
@@ -1245,7 +1245,7 @@ console.log(\`\${displayName} — \${displayRole}\`);`,
     difficulty: "Tricky",
     title: "From Scratch: Password Strength Guard",
     description:
-      'Build a password strength evaluator from scratch! Declare:\n`let charCount = 10;`\n`let hasDigit = true;`\n`let hasSymbol = false;`\n`let isBanned = false;`',
+      'Start from a blank file! Declare `let charCount = 10;`, `let hasDigit = true;`, `let hasSymbol = false;`, and `let isBanned = false;`. Log `"Rejected"` if `isBanned || charCount < 8`, else `"Strong"` if `charCount >= 12 && hasDigit && hasSymbol`, else `"Medium"` if `hasDigit || hasSymbol`, else `"Weak"`.',
     providedCode: "// ZERO injected variables!\n// Declare `charCount`, `hasDigit`, `hasSymbol`, `isBanned` yourself.",
     expectedText:
       'Log:\n- `"Rejected"` if `isBanned || charCount < 8`\n- Else `"Strong"` if `charCount >= 12 && hasDigit && hasSymbol`\n- Else `"Medium"` if `hasDigit || hasSymbol`\n- Else `"Weak"`',
@@ -1296,7 +1296,7 @@ if (isBanned || charCount < 8) {
     difficulty: "Tricky",
     title: "From Scratch: Ride Surge Fare",
     description:
-      'Write a cab fare calculator from a blank file! Declare:\n`let kmText = "8";`\n`let isNight = true;`\n`let isPeakHour = false;`\n`const BASE_FARE = 40;`\nConvert `kmText` to `const km = Number(kmText);`, start `let fare = BASE_FARE + km * 12;`, multiply `fare *= 1.25` when `isNight || isPeakHour`, and use `? :` for `const tag = (isNight || isPeakHour) ? "Surge" : "Normal";`.',
+      'Start from a blank file! Declare `let kmText = "8";`, `let isNight = true;`, `let isPeakHour = false;`, and `const BASE_FARE = 40;`. Convert `kmText` with `Number(kmText)` into `const km`, start `let fare = BASE_FARE + km * 12;`, apply `fare *= 1.25` when `isNight || isPeakHour`, use `? :` for `const tag = (isNight || isPeakHour) ? "Surge" : "Normal";`, and log `` `${tag} Fare: ${fare}` ``.',
     providedCode: "// ZERO injected variables!\n// Declare `kmText`, `isNight`, `isPeakHour`, and `const BASE_FARE = 40` yourself.",
     expectedText:
       'Log `` `${tag} Fare: ${fare}` `` (e.g. `"Surge Fare: 170"`).',

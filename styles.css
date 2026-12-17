@@ -467,8 +467,24 @@ body {
 }
 
 .prompt-body > p {
-  margin: 0 0 16px;
+  margin: 0 0 18px;
   color: var(--text-secondary);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.prompt-body > p code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: #c7d2fe;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.example-minimal {
+  margin-bottom: 14px;
 }
 
 .spec-card {
