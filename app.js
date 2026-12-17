@@ -1,7 +1,7 @@
-import { SYLLABUS_GROUPS } from "./data/syllabus.js?v=8";
-import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js?v=8";
-import { QUIZZES } from "./data/quizzes.js?v=8";
-import { ROADMAP_PHASES } from "./data/roadmap.js?v=8";
+import { SYLLABUS_GROUPS } from "./data/syllabus.js?v=9";
+import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js?v=9";
+import { QUIZZES } from "./data/quizzes.js?v=9";
+import { ROADMAP_PHASES } from "./data/roadmap.js?v=9";
 import {
   runInSandbox,
   gradeChallenge,
@@ -11,7 +11,7 @@ import {
   formatTestInputs,
   rewriteScratchInputs,
   valuesEqual
-} from "./runner.js?v=8";
+} from "./runner.js?v=9";
 
 const STORAGE_KEY = "js_forge_progress_v1";
 
