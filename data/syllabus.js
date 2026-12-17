@@ -9,7 +9,7 @@ export const SYLLABUS_GROUPS = [
     ]
   },
   {
-    title: "2. JavaScript Fundamentals (Completed: 2.1 – 2.10)",
+    title: "2. JavaScript Fundamentals (Completed: 2.1 – 2.11)",
     items: [
       { id: "2.1", name: "Hello, world!", unlocked: true },
       { id: "2.2", name: "Code structure", unlocked: true },
@@ -21,8 +21,8 @@ export const SYLLABUS_GROUPS = [
       { id: "2.8", name: "Basic operators, maths", unlocked: true },
       { id: "2.9", name: "Comparisons", unlocked: true },
       { id: "2.10", name: "Conditional branching: if, '?'", unlocked: true },
-      { id: "2.11", name: "Logical operators (Next up!)", unlocked: false },
-      { id: "2.12", name: "Nullish coalescing operator '??'", unlocked: false },
+      { id: "2.11", name: "Logical operators", unlocked: true },
+      { id: "2.12", name: "Nullish coalescing operator '??' (Next up!)", unlocked: false },
       { id: "2.13", name: "Loops: while and for", unlocked: false },
       { id: "2.14", name: 'The "switch" statement', unlocked: false },
       { id: "2.15", name: "Functions", unlocked: false },

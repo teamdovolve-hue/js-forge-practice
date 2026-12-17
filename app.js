@@ -5,7 +5,9 @@ import {
   runInSandbox,
   gradeChallenge,
   createReplSession,
-  formatDisplay
+  formatDisplay,
+  buildSetupPreview,
+  rewriteScratchInputs
 } from "./runner.js";
 
 const STORAGE_KEY = "js_forge_progress_v1";
@@ -16,6 +18,9 @@ const DEFAULT_STATE = {
   challengeFilter: "all",
   savedCode: {},
   solvedChallenges: [],
+  testAttempts: {},
+  unlockedSolutions: {},
+  selectedCases: {},
   drillIndex: 0,
   solvedDrills: [],
   quizFilter: "all",
@@ -145,6 +150,11 @@ const chTestResults = document.getElementById("ch-test-results");
 const testCountBadge = document.getElementById("test-count-badge");
 const execTimeEl = document.getElementById("exec-time");
 const termTabBtns = document.querySelectorAll(".term-tab");
+const setupStripEl = document.getElementById("setup-strip");
+const setupLabelEl = document.getElementById("setup-label");
+const setupCodeEl = document.getElementById("setup-code");
+const casePillsEl = document.getElementById("case-pills");
+const btnSolution = document.getElementById("btn-solution");
 
 function getCurrentChallenge() {
   return CHALLENGES.find((c) => c.id === state.challengeId) || CHALLENGES[0];
@@ -179,7 +189,9 @@ function renderChallengeList() {
     btn.innerHTML = `
       <div>
         <div class="ch-item-title">${ch.title}</div>
-        <div class="ch-item-meta">Ch. ${ch.chapter} · ${ch.difficulty}</div>
+        <div class="ch-item-meta">Ch. ${ch.chapter} · ${ch.difficulty}${
+      ch.fromScratch ? '<span class="scratch-pill">BLANK</span>' : ""
+    }</div>
       </div>
       <span class="ch-status-dot">${isSolved ? "✓" : ""}</span>
     `;
@@ -193,6 +205,55 @@ function renderChallengeList() {
   });
 }
 
+function renderSetupStrip(ch) {
+  const caseIdx = Math.min(state.selectedCases[ch.id] || 0, ch.tests.length - 1);
+  state.selectedCases[ch.id] = caseIdx;
+  const tc = ch.tests[caseIdx];
+
+  setupStripEl.classList.toggle("scratch-mode", Boolean(ch.fromScratch));
+  setupLabelEl.textContent = ch.fromScratch
+    ? "Blank File Mode (0 Injected Variables)"
+    : "Hidden Setup (Injected by Test Runner)";
+
+  casePillsEl.innerHTML = "";
+  ch.tests.forEach((t, idx) => {
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = `case-pill${idx === caseIdx ? " active" : ""}`;
+    pill.textContent = `Case ${idx + 1}`;
+    pill.title = t.label;
+    pill.addEventListener("click", () => {
+      state.selectedCases[ch.id] = idx;
+      saveState();
+      renderSetupStrip(ch);
+    });
+    casePillsEl.appendChild(pill);
+  });
+
+  setupCodeEl.textContent = buildSetupPreview(ch, tc);
+}
+
+function isSolutionUnlocked(ch) {
+  const attempts = state.testAttempts[ch.id] || 0;
+  return (
+    attempts >= 2 ||
+    state.solvedChallenges.includes(ch.id) ||
+    Boolean(state.unlockedSolutions[ch.id])
+  );
+}
+
+function updateSolutionButton(ch) {
+  const attempts = state.testAttempts[ch.id] || 0;
+  if (isSolutionUnlocked(ch)) {
+    btnSolution.textContent = "Show Solution";
+    btnSolution.classList.remove("btn-locked");
+  } else {
+    const left = 2 - attempts;
+    btnSolution.textContent = `Show Solution (${left} ${left === 1 ? "attempt" : "attempts"} left)`;
+    btnSolution.classList.add("btn-locked");
+  }
+}
+
 function renderCurrentChallenge() {
   const ch = getCurrentChallenge();
   chChapterEl.textContent = `Ch. ${ch.chapter}`;
@@ -203,24 +264,27 @@ function renderCurrentChallenge() {
   chTitleEl.textContent = ch.title;
   chDescEl.innerHTML = ch.description.replace(/\n/g, "<br>");
   chInputsEl.textContent = ch.providedCode;
-  chExpectedEl.textContent = ch.expectedText;
+  chExpectedEl.innerHTML = escapeHtml(ch.expectedText).replace(/\n/g, "<br>");
 
   chExamplesEl.innerHTML = "";
   ch.examples.forEach((ex) => {
     const row = document.createElement("div");
     row.className = "example-row";
-    row.innerHTML = `<strong>Input:</strong> ${escapeHtml(ex.input)}<br><strong>Output:</strong> ${escapeHtml(ex.output)}`;
+    row.innerHTML = `<strong>Input:</strong> ${escapeHtml(ex.input)}<br><strong>Output:</strong> ${escapeHtml(ex.output).replace(/\n/g, "<br>")}`;
     chExamplesEl.appendChild(row);
   });
 
   hintBoxEl.hidden = true;
   hintBoxEl.innerHTML = "";
 
+  renderSetupStrip(ch);
+  updateSolutionButton(ch);
+
   chEditor.value = state.savedCode[ch.id] ?? ch.starterCode;
   syncLineNumbers(chEditor, chLineNumbers);
   testCountBadge.textContent = "";
   execTimeEl.textContent = "";
-  chTermOutput.innerHTML = `<div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to execute with sample inputs, or <strong>Run Tests</strong> (Ctrl+Shift+Enter) to grade all cases.</div>`;
+  chTermOutput.innerHTML = `<div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to execute with the selected Case above, or <strong>Run Tests</strong> (Ctrl+Shift+Enter) to grade all cases.</div>`;
   chTestResults.innerHTML = `<div class="term-muted">Click <strong>Run Tests</strong> to verify all edge cases.</div>`;
   setTerminalTab("output");
 }
@@ -250,10 +314,27 @@ document.getElementById("btn-hint-2").addEventListener("click", () => {
   hintBoxEl.innerHTML = `<strong>Syntax Pattern:</strong><pre>${escapeHtml(ch.hint2)}</pre>`;
 });
 
-document.getElementById("btn-solution").addEventListener("click", () => {
+btnSolution.addEventListener("click", () => {
   const ch = getCurrentChallenge();
   hintBoxEl.hidden = false;
-  hintBoxEl.innerHTML = `<strong>Reference Solution:</strong><pre>${escapeHtml(ch.solution)}</pre>`;
+  if (isSolutionUnlocked(ch)) {
+    hintBoxEl.innerHTML = `<strong>Reference Solution:</strong><pre>${escapeHtml(ch.solution)}</pre>`;
+    return;
+  }
+
+  const left = 2 - (state.testAttempts[ch.id] || 0);
+  hintBoxEl.innerHTML = `
+    <div class="early-unlock-row">
+      <span><strong>Anti-Peek Guard:</strong> Run tests ${left} more ${left === 1 ? "time" : "times"} (or try Hint 1 / Hint 2) to build recall before peeking.</span>
+      <button class="btn btn-secondary btn-xs" id="btn-confirm-unlock" type="button">Unlock Solution Anyway</button>
+    </div>
+  `;
+  document.getElementById("btn-confirm-unlock").addEventListener("click", () => {
+    state.unlockedSolutions[ch.id] = true;
+    saveState();
+    updateSolutionButton(ch);
+    hintBoxEl.innerHTML = `<strong>Reference Solution:</strong><pre>${escapeHtml(ch.solution)}</pre>`;
+  });
 });
 
 document.getElementById("btn-reset-code").addEventListener("click", () => {
@@ -269,45 +350,116 @@ document.getElementById("btn-clear-term").addEventListener("click", () => {
   execTimeEl.textContent = "";
 });
 
+function renderWsHtml(str, showWs) {
+  let out = "";
+  for (const ch of str) {
+    if (showWs && ch === " ") {
+      out += '<span class="ws-dot">·</span>';
+    } else {
+      out += escapeHtml(ch);
+    }
+  }
+  return out;
+}
+
+function buildStringDiffPair(expected, actual) {
+  const showWs =
+    expected.trim() === actual.trim() ||
+    expected.replace(/\s+/g, "") === actual.replace(/\s+/g, "") ||
+    /^\s|\s$/.test(expected) ||
+    /^\s|\s$/.test(actual);
+
+  let prefix = 0;
+  while (prefix < expected.length && prefix < actual.length && expected[prefix] === actual[prefix]) {
+    prefix++;
+  }
+  let suffix = 0;
+  while (
+    suffix < expected.length - prefix &&
+    suffix < actual.length - prefix &&
+    expected[expected.length - 1 - suffix] === actual[actual.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+
+  const expMid = expected.slice(prefix, expected.length - suffix);
+  const actMid = actual.slice(prefix, actual.length - suffix);
+
+  const expHtml =
+    '"' +
+    renderWsHtml(expected.slice(0, prefix), showWs) +
+    (expMid ? `<span class="diff-mark-expected">${renderWsHtml(expMid, true)}</span>` : "") +
+    renderWsHtml(expected.slice(expected.length - suffix), showWs) +
+    '"';
+
+  const actHtml =
+    '"' +
+    renderWsHtml(actual.slice(0, prefix), showWs) +
+    (actMid ? `<span class="diff-mark-actual">${renderWsHtml(actMid, true)}</span>` : "") +
+    renderWsHtml(actual.slice(actual.length - suffix), showWs) +
+    '"';
+
+  return { expHtml, actHtml };
+}
+
 async function runChallengeSample() {
   const ch = getCurrentChallenge();
-  const sampleTest = ch.tests[0];
+  const caseIdx = Math.min(state.selectedCases[ch.id] || 0, ch.tests.length - 1);
+  const sampleTest = ch.tests[caseIdx] || ch.tests[0];
   setTerminalTab("output");
-  chTermOutput.innerHTML = `<div class="term-line system">Running with sample case (${escapeHtml(sampleTest.label)})...</div>`;
+  chTermOutput.innerHTML = `<div class="term-line system">Running Case ${caseIdx + 1} (${escapeHtml(sampleTest.label)})...</div>`;
+
+  let execCode = chEditor.value;
+  let execInputs = sampleTest.inputs;
+
+  if (ch.fromScratch) {
+    const prep = rewriteScratchInputs(chEditor.value, sampleTest.inputs);
+    if (!prep.ok) {
+      appendTermLine(chTermOutput, "error", prep.error);
+      return;
+    }
+    execCode = prep.code;
+    execInputs = {};
+  }
 
   const res = await runInSandbox({
-    code: chEditor.value,
-    inputs: sampleTest.inputs,
+    code: execCode,
+    inputs: execInputs,
     mockPrompt: sampleTest.mockPrompt,
     mockConfirm: sampleTest.mockConfirm,
-    targetVars: [ch.targetVar]
+    targetVars: ch.targetVar ? [ch.targetVar] : []
   });
 
   execTimeEl.textContent = res.ms ? `${res.ms} ms` : "";
 
   if (res.logs.length === 0 && res.ok) {
-    appendTermLine(
-      chTermOutput,
-      "system",
-      `(No console.log output. ${ch.targetVar} = ${formatDisplay(res.vars[ch.targetVar])})`
-    );
+    const fallbackNote = ch.targetVar
+      ? `(No console.log output. ${ch.targetVar} = ${formatDisplay(res.vars[ch.targetVar])})`
+      : "(No console.log output.)";
+    appendTermLine(chTermOutput, "system", fallbackNote);
   } else {
     res.logs.forEach((l) => appendTermLine(chTermOutput, l.type, l.text));
   }
 
   if (!res.ok) {
     appendTermLine(chTermOutput, "error", res.error);
-  } else {
+  } else if (ch.targetVar) {
     appendTermLine(
       chTermOutput,
       "success",
       `Done. ${ch.targetVar} => ${formatDisplay(res.vars[ch.targetVar])}`
     );
+  } else {
+    appendTermLine(chTermOutput, "success", "Done.");
   }
 }
 
 async function runChallengeTests() {
   const ch = getCurrentChallenge();
+  state.testAttempts[ch.id] = (state.testAttempts[ch.id] || 0) + 1;
+  saveState();
+  updateSolutionButton(ch);
+
   setTerminalTab("tests");
   chTestResults.innerHTML = `<div class="term-muted">Running ${ch.tests.length} test cases...</div>`;
 
@@ -319,15 +471,55 @@ async function runChallengeTests() {
   results.forEach((r, idx) => {
     const card = document.createElement("div");
     card.className = `test-case-card ${r.pass ? "pass" : "fail"}`;
-    card.innerHTML = `
-      <div class="test-case-head">
-        <span>Test ${idx + 1}: ${escapeHtml(r.label)}</span>
-        <span>${r.pass ? "PASS" : "FAIL"}</span>
-      </div>
-      <div class="test-case-detail">
-        Expected: <code>${escapeHtml(r.expected)}</code> · Got: <code>${escapeHtml(r.actual)}</code>
-      </div>
-    `;
+
+    if (r.pass) {
+      card.innerHTML = `
+        <div class="test-case-head">
+          <span>Test ${idx + 1}: ${escapeHtml(r.label)}</span>
+          <span>PASS</span>
+        </div>
+        <div class="test-input-line">Input: <code>${escapeHtml(r.inputsSummary)}</code></div>
+        <div class="test-case-detail">
+          Output: <code>${escapeHtml(r.actualFormatted)}</code> <span class="type-pill">${escapeHtml(r.actualType)}</span>
+        </div>
+      `;
+    } else {
+      const typeMismatch = r.expectedType !== r.actualType;
+      let expDisplayHtml = escapeHtml(r.expectedFormatted);
+      let actDisplayHtml = escapeHtml(r.actualFormatted);
+
+      if (typeof r.expectedRaw === "string" && typeof r.actualRaw === "string") {
+        const diffPair = buildStringDiffPair(r.expectedRaw, r.actualRaw);
+        expDisplayHtml = diffPair.expHtml;
+        actDisplayHtml = diffPair.actHtml;
+      }
+
+      card.innerHTML = `
+        <div class="test-case-head">
+          <span>Test ${idx + 1}: ${escapeHtml(r.label)}</span>
+          <span>FAIL</span>
+        </div>
+        <div class="test-input-line">Input: <code>${escapeHtml(r.inputsSummary)}</code></div>
+        ${r.mismatchNote ? `<div class="mismatch-banner">${escapeHtml(r.mismatchNote)}</div>` : ""}
+        <div class="diff-grid">
+          <div class="diff-col">
+            <div class="diff-col-head">
+              <span>Expected</span>
+              <span class="type-pill">${escapeHtml(r.expectedType)}</span>
+            </div>
+            <pre class="diff-val">${expDisplayHtml}</pre>
+          </div>
+          <div class="diff-col">
+            <div class="diff-col-head">
+              <span>Actual</span>
+              <span class="type-pill${typeMismatch ? " mismatch" : ""}">${escapeHtml(r.actualType)}</span>
+            </div>
+            <pre class="diff-val">${actDisplayHtml}</pre>
+          </div>
+        </div>
+      `;
+    }
+
     chTestResults.appendChild(card);
   });
 
@@ -338,6 +530,7 @@ async function runChallengeTests() {
       updateStats();
       renderChallengeList();
       chSolvedBadge.hidden = false;
+      updateSolutionButton(ch);
     }
     const banner = document.createElement("div");
     banner.className = "term-line success";
@@ -620,6 +813,14 @@ let grade =
   score >= 50 ? "B" :
   "Fail";
 console.log(\`Score \${score} -> Grade \${grade}\`);`,
+  logical: `"use strict";
+// Chapter 2.11: Logical Operators (||, &&, !)
+let customName = "";
+let fallbackName = customName || "Arnav";
+console.log("Display:", fallbackName);
+
+console.log("Precedence:", null || 2 && 3 || 4);
+console.log("Double NOT:", !!"0", !!0);`,
   interaction: `"use strict";
 // Chapter 2.6: Browser Interaction
 let user = prompt("What is your name?", "Arnav");
@@ -631,7 +832,7 @@ sbEditor.value = PRESETS.conversions;
 appendTermLine(
   replOutput,
   "system",
-  "JS Forge Interactive Terminal ready (Ch. 1.1 – 2.10). Run the left script or type commands below! Type .clear to clear."
+  "JS Forge Interactive Terminal ready (Ch. 1.1 – 2.11). Run the left script or type commands below! Type .clear to clear."
 );
 
 function runSandboxScript() {

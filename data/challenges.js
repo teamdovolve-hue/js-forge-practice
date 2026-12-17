@@ -808,6 +808,525 @@ console.log(finalPrice);`,
       { label: "Non-member (no discount)", inputs: { basePrice: "80", extraFee: 10, isMember: false }, expectedVar: 90 },
       { label: "Zero fee non-member", inputs: { basePrice: "50", extraFee: 0, isMember: false }, expectedVar: 50 }
     ]
+  },
+  {
+    id: "ch-19",
+    chapter: "2.11",
+    category: "logical",
+    difficulty: "Medium",
+    title: "OR (||) Default Fallback Chain",
+    description:
+      'Use the logical OR (`||`) operator to pick the first truthy theme from `customTheme`, `savedTheme`, and `systemTheme`, falling back to `"light"` if all three are falsy (e.g. `""` or `null`). Store the result in `activeTheme`.',
+    providedCode: `let customTheme = ...;\nlet savedTheme = ...;\nlet systemTheme = ...;`,
+    expectedText:
+      'Assign `let activeTheme` using `||` chaining (`customTheme || savedTheme || systemTheme || "light"`).',
+    examples: [
+      { input: 'customTheme = "", savedTheme = "ocean", systemTheme = "dark"', output: 'activeTheme = "ocean"' },
+      { input: 'customTheme = null, savedTheme = "", systemTheme = undefined', output: 'activeTheme = "light"' }
+    ],
+    starterCode: `"use strict";
+
+// Provided in scope: customTheme, savedTheme, systemTheme
+let activeTheme;
+
+console.log(activeTheme);
+`,
+    hint1: "In JS, `a || b || c` evaluates left to right and returns the FIRST truthy value—not just a boolean!",
+    hint2: 'let activeTheme = customTheme || savedTheme || systemTheme || "light";',
+    solution: `"use strict";
+
+let activeTheme = customTheme || savedTheme || systemTheme || "light";
+console.log(activeTheme);`,
+    testType: "var",
+    targetVar: "activeTheme",
+    tests: [
+      { label: "Second option truthy", inputs: { customTheme: "", savedTheme: "ocean", systemTheme: "dark" }, expectedVar: "ocean" },
+      { label: "All falsy -> fallback", inputs: { customTheme: null, savedTheme: "", systemTheme: undefined }, expectedVar: "light" },
+      { label: "First option wins", inputs: { customTheme: "midnight", savedTheme: "ocean", systemTheme: "dark" }, expectedVar: "midnight" }
+    ]
+  },
+  {
+    id: "ch-20",
+    chapter: "2.11",
+    category: "logical",
+    difficulty: "Medium",
+    title: "Access Gate with &&, ||, and !",
+    description:
+      'Grant dashboard access (`canEnter = true`) only when: (`role === "admin"` OR `role === "editor"`) AND `isVerified` is truthy AND the account is NOT suspended (`!isSuspended`).',
+    providedCode: `let role = ...;\nlet isVerified = ...;\nlet isSuspended = ...;`,
+    expectedText:
+      "Compute a boolean `let canEnter` (`true` or `false`) using `||`, `&&`, and `!`.",
+    examples: [
+      { input: 'role = "editor", isVerified = true, isSuspended = false', output: "canEnter = true" },
+      { input: 'role = "admin", isVerified = true, isSuspended = true', output: "canEnter = false" },
+      { input: 'role = "guest", isVerified = true, isSuspended = false', output: "canEnter = false" }
+    ],
+    starterCode: `"use strict";
+
+// Provided in scope: role, isVerified, isSuspended
+let canEnter = false;
+
+console.log(canEnter);
+`,
+    hint1: "Wrap `(role === 'admin' || role === 'editor')` in parentheses because `&&` has higher precedence than `||`!",
+    hint2: 'let canEnter = (role === "admin" || role === "editor") && Boolean(isVerified) && !isSuspended;',
+    solution: `"use strict";
+
+let canEnter = (role === "admin" || role === "editor") && Boolean(isVerified) && !isSuspended;
+console.log(canEnter);`,
+    testType: "var",
+    targetVar: "canEnter",
+    tests: [
+      { label: "Verified editor, active", inputs: { role: "editor", isVerified: true, isSuspended: false }, expectedVar: true },
+      { label: "Suspended admin", inputs: { role: "admin", isVerified: true, isSuspended: true }, expectedVar: false },
+      { label: "Unverified admin", inputs: { role: "admin", isVerified: false, isSuspended: false }, expectedVar: false },
+      { label: "Guest user", inputs: { role: "guest", isVerified: true, isSuspended: false }, expectedVar: false }
+    ]
+  },
+  {
+    id: "ch-21",
+    chapter: "2.11",
+    category: "logical",
+    difficulty: "Tricky",
+    title: "Precedence & Short-Circuit Value",
+    description:
+      "Remember: `&&` runs BEFORE `||`, and both return the original operand value (not always a boolean), while `!!` converts any value to a strict boolean.\nGiven `a`, `b`, `c`: compute `let raw = a || b && c;` and `let boolVal = !!raw;`, then store `` `${raw}:${typeof raw}:${boolVal}` `` in `summary`.",
+    providedCode: `let a = ...;\nlet b = ...;\nlet c = ...;`,
+    expectedText:
+      "Trace `a || b && c` carefully (`&&` binds tighter than `||`) and store the formatted string in `summary`.",
+    examples: [
+      { input: "a = null, b = 2, c = 3", output: '"3:number:true"' },
+      { input: 'a = "ok", b = 0, c = 5', output: '"ok:string:true"' },
+      { input: "a = 0, b = null, c = 5", output: '"null:object:false"' }
+    ],
+    starterCode: `"use strict";
+
+// Provided in scope: a, b, c
+let raw;
+let boolVal;
+
+let summary = \`\${raw}:\${typeof raw}:\${boolVal}\`;
+console.log(summary);
+`,
+    hint1: "`a || b && c` is evaluated as `a || (b && c)`. Use `!!raw` to convert `raw` into a boolean.",
+    hint2: "let raw = a || b && c;\nlet boolVal = !!raw;",
+    solution: `"use strict";
+
+let raw = a || b && c;
+let boolVal = !!raw;
+let summary = \`\${raw}:\${typeof raw}:\${boolVal}\`;
+console.log(summary);`,
+    testType: "var",
+    targetVar: "summary",
+    tests: [
+      { label: "null || 2 && 3", inputs: { a: null, b: 2, c: 3 }, expectedVar: "3:number:true" },
+      { label: '"ok" || 0 && 5', inputs: { a: "ok", b: 0, c: 5 }, expectedVar: "ok:string:true" },
+      { label: "0 || null && 5", inputs: { a: 0, b: null, c: 5 }, expectedVar: "null:object:false" },
+      { label: '0 || 1 && ""', inputs: { a: 0, b: 1, c: "" }, expectedVar: ":string:false" }
+    ]
+  },
+  {
+    id: "ch-22",
+    chapter: "2.11",
+    category: "logical",
+    difficulty: "Medium",
+    title: "Check Outside Range (Two Ways)",
+    description:
+      "Classic javascript.info 2.11 task! Check whether `age` is **outside** the range `14` to `90` inclusively (meaning `< 14` or `> 90`).\nCompute `withNot = !(age >= 14 && age <= 90)` and `withOr = age < 14 || age > 90`, then store `` `${withNot}:${withOr}` `` in `result`.",
+    providedCode: `let age = ...;`,
+    expectedText:
+      "Both `withNot` and `withOr` must agree for every boundary (`13`, `14`, `90`, `91`).",
+    examples: [
+      { input: "age = 13", output: 'result = "true:true"' },
+      { input: "age = 14", output: 'result = "false:false"' },
+      { input: "age = 91", output: 'result = "true:true"' }
+    ],
+    starterCode: `"use strict";
+
+// Provided in scope: age
+let withNot;
+let withOr;
+
+let result = \`\${withNot}:\${withOr}\`;
+console.log(result);
+`,
+    hint1: "Inclusive 14..90 is `age >= 14 && age <= 90`. Put `!(...)` around it for the first check.",
+    hint2: "let withNot = !(age >= 14 && age <= 90);\nlet withOr = age < 14 || age > 90;",
+    solution: `"use strict";
+
+let withNot = !(age >= 14 && age <= 90);
+let withOr = age < 14 || age > 90;
+let result = \`\${withNot}:\${withOr}\`;
+console.log(result);`,
+    testType: "var",
+    targetVar: "result",
+    tests: [
+      { label: "Age 13 (outside)", inputs: { age: 13 }, expectedVar: "true:true" },
+      { label: "Age 14 (inclusive boundary)", inputs: { age: 14 }, expectedVar: "false:false" },
+      { label: "Age 90 (inclusive boundary)", inputs: { age: 90 }, expectedVar: "false:false" },
+      { label: "Age 91 (outside)", inputs: { age: 91 }, expectedVar: "true:true" }
+    ]
+  },
+  // ==========================================
+  // FROM SCRATCH (BLANK FILE) MINI-PROJECTS
+  // ==========================================
+  {
+    id: "fs-1",
+    chapter: "2.4 – 2.11",
+    category: "scratch",
+    fromScratch: true,
+    difficulty: "Medium",
+    title: "From Scratch: Checkout Receipt",
+    description:
+      'Start from a completely blank file! Declare these variables at the top of your script (the test runner swaps their initial values for edge cases):\n`let price = 250;`\n`let isMember = true;`\n`let hasCoupon = false;`\nAlso declare `const DISCOUNT_RATE = 0.15;`.',
+    providedCode: "// ZERO injected variables!\n// Declare `price`, `isMember`, `hasCoupon`, and `const DISCOUNT_RATE = 0.15` yourself.",
+    expectedText:
+      '1) If `isMember || hasCoupon`, apply the 15% discount to compute `finalPrice`; otherwise keep `price`.\n2) Log `"VIP Bonus: Free Express Shipping"` if `price >= 200 && isMember`, else log `"Standard Shipping"`.\n3) Log `` `Total: $${finalPrice}` `` using backticks.',
+    examples: [
+      { input: "price = 250, isMember = true, hasCoupon = false", output: "VIP Bonus: Free Express Shipping\nTotal: $212.5" },
+      { input: "price = 100, isMember = false, hasCoupon = true", output: "Standard Shipping\nTotal: $85" },
+      { input: "price = 300, isMember = false, hasCoupon = false", output: "Standard Shipping\nTotal: $300" }
+    ],
+    starterCode: `"use strict";
+
+`,
+    requiredSyntax: [
+      { pattern: /\bconst\s+DISCOUNT_RATE\b/, label: "Declare `const DISCOUNT_RATE`" },
+      { pattern: /\|\|/, label: "Use logical OR (`||`)" },
+      { pattern: /&&/, label: "Use logical AND (`&&`)" },
+      { pattern: /`[^`]*\$\{/, label: "Use backtick template literal `` `...${...}` ``" }
+    ],
+    hint1: "Start with:\nlet price = 250;\nlet isMember = true;\nlet hasCoupon = false;\nconst DISCOUNT_RATE = 0.15;",
+    hint2: 'let finalPrice = (isMember || hasCoupon) ? price * (1 - DISCOUNT_RATE) : price;\nconsole.log(price >= 200 && isMember ? "VIP Bonus: Free Express Shipping" : "Standard Shipping");\nconsole.log(`Total: $${finalPrice}`);',
+    solution: `"use strict";
+
+let price = 250;
+let isMember = true;
+let hasCoupon = false;
+const DISCOUNT_RATE = 0.15;
+
+let finalPrice = (isMember || hasCoupon) ? price * (1 - DISCOUNT_RATE) : price;
+if (price >= 200 && isMember) {
+  console.log("VIP Bonus: Free Express Shipping");
+} else {
+  console.log("Standard Shipping");
+}
+console.log(\`Total: $\${finalPrice}\`);`,
+    testType: "log",
+    tests: [
+      {
+        label: "VIP Member over 200",
+        inputs: { price: 250, isMember: true, hasCoupon: false },
+        expectedLog: "VIP Bonus: Free Express Shipping\nTotal: $212.5"
+      },
+      {
+        label: "Coupon only under 200",
+        inputs: { price: 100, isMember: false, hasCoupon: true },
+        expectedLog: "Standard Shipping\nTotal: $85"
+      },
+      {
+        label: "No discount at all",
+        inputs: { price: 300, isMember: false, hasCoupon: false },
+        expectedLog: "Standard Shipping\nTotal: $300"
+      }
+    ]
+  },
+  {
+    id: "fs-2",
+    chapter: "2.7 / 2.9 – 2.11",
+    category: "scratch",
+    fromScratch: true,
+    difficulty: "Medium",
+    title: "From Scratch: Signup Gatekeeper",
+    description:
+      'Write everything from scratch! At the top of your script, declare:\n`let username = "Arnav";`\n`let rawAge = "19";`\n`let agreedToTerms = true;`\nConvert `rawAge` into `const age = Number(rawAge);`.',
+    providedCode: "// ZERO injected variables!\n// Declare `username`, `rawAge`, `agreedToTerms`, and `const age = Number(rawAge)` yourself.",
+    expectedText:
+      'Log:\n- `"Please accept the terms"` if `!agreedToTerms`\n- Else if `username !== "" && username !== null && age >= 13`, log `` `Account created for ${username} (age ${age})` ``\n- Else log `"Invalid signup details"`',
+    examples: [
+      { input: 'username = "Arnav", rawAge = "19", agreedToTerms = true', output: "Account created for Arnav (age 19)" },
+      { input: 'username = "Arnav", rawAge = "19", agreedToTerms = false', output: "Please accept the terms" },
+      { input: 'username = "", rawAge = "20", agreedToTerms = true', output: "Invalid signup details" }
+    ],
+    starterCode: `"use strict";
+
+`,
+    requiredSyntax: [
+      { pattern: /\bconst\s+age\b/, label: "Use `const age`" },
+      { pattern: /\bNumber\(/, label: "Use `Number(...)` conversion" },
+      { pattern: /!/, label: "Use logical NOT (`!`)" },
+      { pattern: /&&/, label: "Use logical AND (`&&`)" },
+      { pattern: /!==|===/, label: "Use strict equality (`===` / `!==`)" },
+      { pattern: /`[^`]*\$\{/, label: "Use backtick template literal `` `...${...}` ``" }
+    ],
+    hint1: "Check `!agreedToTerms` first so unaccepted terms always get the terms message.",
+    hint2: 'if (!agreedToTerms) {\n  console.log("Please accept the terms");\n} else if (username !== "" && username !== null && age >= 13) {\n  console.log(`Account created for ${username} (age ${age})`);\n} else {\n  console.log("Invalid signup details");\n}',
+    solution: `"use strict";
+
+let username = "Arnav";
+let rawAge = "19";
+let agreedToTerms = true;
+const age = Number(rawAge);
+
+if (!agreedToTerms) {
+  console.log("Please accept the terms");
+} else if (username !== "" && username !== null && age >= 13) {
+  console.log(\`Account created for \${username} (age \${age})\`);
+} else {
+  console.log("Invalid signup details");
+}`,
+    testType: "log",
+    tests: [
+      { label: "Valid adult signup", inputs: { username: "Arnav", rawAge: "19", agreedToTerms: true }, expectedLog: "Account created for Arnav (age 19)" },
+      { label: "Terms not accepted", inputs: { username: "Arnav", rawAge: "19", agreedToTerms: false }, expectedLog: "Please accept the terms" },
+      { label: "Under 13", inputs: { username: "Kid", rawAge: "11", agreedToTerms: true }, expectedLog: "Invalid signup details" },
+      { label: "Empty username", inputs: { username: "", rawAge: "22", agreedToTerms: true }, expectedLog: "Invalid signup details" }
+    ]
+  },
+  {
+    id: "fs-3",
+    chapter: "2.10 – 2.11",
+    category: "scratch",
+    fromScratch: true,
+    difficulty: "Medium",
+    title: "From Scratch: Smart Thermostat",
+    description:
+      'Build a room thermostat script from blank lines! Declare:\n`let temp = 31;`\n`let isWindowOpen = false;`\n`const MAX_TEMP = 28;`',
+    providedCode: "// ZERO injected variables!\n// Declare `temp`, `isWindowOpen`, and `const MAX_TEMP = 28` yourself.",
+    expectedText:
+      'Log:\n- `"AC ON: Cooling room"` if `temp > MAX_TEMP && !isWindowOpen`\n- `"Close the window first!"` if `temp > MAX_TEMP && isWindowOpen`\n- `"Heater ON"` if `temp < 16 && !isWindowOpen`\n- `"Standby"` otherwise.',
+    examples: [
+      { input: "temp = 31, isWindowOpen = false", output: "AC ON: Cooling room" },
+      { input: "temp = 31, isWindowOpen = true", output: "Close the window first!" },
+      { input: "temp = 12, isWindowOpen = false", output: "Heater ON" }
+    ],
+    starterCode: `"use strict";
+
+`,
+    requiredSyntax: [
+      { pattern: /\bconst\s+MAX_TEMP\b/, label: "Declare `const MAX_TEMP`" },
+      { pattern: /&&/, label: "Use logical AND (`&&`)" },
+      { pattern: /!/, label: "Use logical NOT (`!`)" },
+      { pattern: /\belse\s+if\b/, label: "Use `else if` branching" }
+    ],
+    hint1: "Declare `let temp = 31; let isWindowOpen = false; const MAX_TEMP = 28;` then write an `if / else if / else` chain.",
+    hint2: 'if (temp > MAX_TEMP && !isWindowOpen) {\n  console.log("AC ON: Cooling room");\n} else if (temp > MAX_TEMP && isWindowOpen) {\n  console.log("Close the window first!");\n} else if (temp < 16 && !isWindowOpen) {\n  console.log("Heater ON");\n} else {\n  console.log("Standby");\n}',
+    solution: `"use strict";
+
+let temp = 31;
+let isWindowOpen = false;
+const MAX_TEMP = 28;
+
+if (temp > MAX_TEMP && !isWindowOpen) {
+  console.log("AC ON: Cooling room");
+} else if (temp > MAX_TEMP && isWindowOpen) {
+  console.log("Close the window first!");
+} else if (temp < 16 && !isWindowOpen) {
+  console.log("Heater ON");
+} else {
+  console.log("Standby");
+}`,
+    testType: "log",
+    tests: [
+      { label: "Hot + closed window", inputs: { temp: 31, isWindowOpen: false }, expectedLog: "AC ON: Cooling room" },
+      { label: "Hot + open window", inputs: { temp: 31, isWindowOpen: true }, expectedLog: "Close the window first!" },
+      { label: "Cold + closed window", inputs: { temp: 12, isWindowOpen: false }, expectedLog: "Heater ON" },
+      { label: "Comfortable temp", inputs: { temp: 22, isWindowOpen: false }, expectedLog: "Standby" }
+    ]
+  },
+  {
+    id: "fs-4",
+    chapter: "2.7 / 2.10 – 2.11",
+    category: "scratch",
+    fromScratch: true,
+    difficulty: "Tricky",
+    title: "From Scratch: Movie Entry Checker",
+    description:
+      'Start from scratch! Declare:\n`let age = 15;`\n`let withAdult = true;`\n`let ticketInput = "1";`\nConvert `ticketInput` safely so `"0"` becomes `false` and `"1"` becomes `true` (`const hasTicket = Boolean(Number(ticketInput));`).',
+    providedCode: "// ZERO injected variables!\n// Declare `age`, `withAdult`, `ticketInput` yourself.",
+    expectedText:
+      'Log:\n- `"No valid ticket"` if `!hasTicket`\n- Else if `age >= 18 || (age >= 13 && withAdult)`, log `"Entry granted"`\n- Else log `"Entry denied"`',
+    examples: [
+      { input: 'age = 15, withAdult = true, ticketInput = "1"', output: "Entry granted" },
+      { input: 'age = 15, withAdult = false, ticketInput = "1"', output: "Entry denied" },
+      { input: 'age = 22, withAdult = false, ticketInput = "0"', output: "No valid ticket" }
+    ],
+    starterCode: `"use strict";
+
+`,
+    requiredSyntax: [
+      { pattern: /\bBoolean\(/, label: "Use `Boolean(...)`" },
+      { pattern: /\bNumber\(/, label: "Use `Number(...)`" },
+      { pattern: /!/, label: "Use logical NOT (`!`)" },
+      { pattern: /\|\|/, label: "Use logical OR (`||`)" },
+      { pattern: /&&/, label: "Use logical AND (`&&`)" }
+    ],
+    hint1: 'Remember `Boolean("0")` is `true`! Convert to number first: `Boolean(Number(ticketInput))`.',
+    hint2: 'const hasTicket = Boolean(Number(ticketInput));\nif (!hasTicket) {\n  console.log("No valid ticket");\n} else if (age >= 18 || (age >= 13 && withAdult)) {\n  console.log("Entry granted");\n} else {\n  console.log("Entry denied");\n}',
+    solution: `"use strict";
+
+let age = 15;
+let withAdult = true;
+let ticketInput = "1";
+
+const hasTicket = Boolean(Number(ticketInput));
+if (!hasTicket) {
+  console.log("No valid ticket");
+} else if (age >= 18 || (age >= 13 && withAdult)) {
+  console.log("Entry granted");
+} else {
+  console.log("Entry denied");
+}`,
+    testType: "log",
+    tests: [
+      { label: "Teen with adult & ticket", inputs: { age: 15, withAdult: true, ticketInput: "1" }, expectedLog: "Entry granted" },
+      { label: "Teen alone", inputs: { age: 15, withAdult: false, ticketInput: "1" }, expectedLog: "Entry denied" },
+      { label: 'Ticket "0" trap', inputs: { age: 22, withAdult: false, ticketInput: "0" }, expectedLog: "No valid ticket" },
+      { label: "Child 10 even with adult", inputs: { age: 10, withAdult: true, ticketInput: "1" }, expectedLog: "Entry denied" }
+    ]
+  },
+  {
+    id: "fs-5",
+    chapter: "2.5 / 2.11",
+    category: "scratch",
+    fromScratch: true,
+    difficulty: "Warmup",
+    title: "From Scratch: Profile Fallback Banner",
+    description:
+      'Practice `||` defaults from a blank file! Declare:\n`let nickname = "";`\n`let fullName = "Arnav";`\n`let role = "";`\nCompute `const displayName` (fallback chain: `nickname`, then `fullName`, then `"Anonymous"`) and `const displayRole` (fallback `"Learner"`).',
+    providedCode: "// ZERO injected variables!\n// Declare `nickname`, `fullName`, and `role` yourself.",
+    expectedText:
+      'Log `` `${displayName} — ${displayRole}` `` (using an em-dash `—` surrounded by spaces).',
+    examples: [
+      { input: 'nickname = "", fullName = "Arnav", role = ""', output: "Arnav — Learner" },
+      { input: 'nickname = "Ace", fullName = "Arnav", role = "Pro"', output: "Ace — Pro" }
+    ],
+    starterCode: `"use strict";
+
+`,
+    requiredSyntax: [
+      { pattern: /\bconst\s+displayName\b/, label: "Declare `const displayName`" },
+      { pattern: /\|\|/, label: "Use `||` fallback chaining" },
+      { pattern: /`[^`]*\$\{/, label: "Use backtick template literal `` `...${...}` ``" }
+    ],
+    hint1: 'Use `nickname || fullName || "Anonymous"` for `displayName`.',
+    hint2: 'const displayName = nickname || fullName || "Anonymous";\nconst displayRole = role || "Learner";\nconsole.log(`${displayName} — ${displayRole}`);',
+    solution: `"use strict";
+
+let nickname = "";
+let fullName = "Arnav";
+let role = "";
+
+const displayName = nickname || fullName || "Anonymous";
+const displayRole = role || "Learner";
+console.log(\`\${displayName} — \${displayRole}\`);`,
+    testType: "log",
+    tests: [
+      { label: "Fallback to fullName + Learner", inputs: { nickname: "", fullName: "Arnav", role: "" }, expectedLog: "Arnav — Learner" },
+      { label: "Nickname overrides fullName", inputs: { nickname: "Ace", fullName: "Arnav", role: "Pro" }, expectedLog: "Ace — Pro" },
+      { label: "All empty -> Anonymous", inputs: { nickname: "", fullName: null, role: undefined }, expectedLog: "Anonymous — Learner" }
+    ]
+  },
+  {
+    id: "fs-6",
+    chapter: "2.9 – 2.11",
+    category: "scratch",
+    fromScratch: true,
+    difficulty: "Tricky",
+    title: "From Scratch: Password Strength Guard",
+    description:
+      'Build a password strength evaluator from scratch! Declare:\n`let charCount = 10;`\n`let hasDigit = true;`\n`let hasSymbol = false;`\n`let isBanned = false;`',
+    providedCode: "// ZERO injected variables!\n// Declare `charCount`, `hasDigit`, `hasSymbol`, `isBanned` yourself.",
+    expectedText:
+      'Log:\n- `"Rejected"` if `isBanned || charCount < 8`\n- Else `"Strong"` if `charCount >= 12 && hasDigit && hasSymbol`\n- Else `"Medium"` if `hasDigit || hasSymbol`\n- Else `"Weak"`',
+    examples: [
+      { input: "charCount = 14, hasDigit = true, hasSymbol = true, isBanned = false", output: "Strong" },
+      { input: "charCount = 10, hasDigit = true, hasSymbol = false, isBanned = false", output: "Medium" },
+      { input: "charCount = 14, hasDigit = true, hasSymbol = true, isBanned = true", output: "Rejected" }
+    ],
+    starterCode: `"use strict";
+
+`,
+    requiredSyntax: [
+      { pattern: /\|\|/, label: "Use logical OR (`||`)" },
+      { pattern: /&&/, label: "Use logical AND (`&&`)" },
+      { pattern: /\belse\s+if\b/, label: "Use `else if` branching" }
+    ],
+    hint1: "Check `isBanned || charCount < 8` first so banned or short passwords are always rejected.",
+    hint2: 'if (isBanned || charCount < 8) {\n  console.log("Rejected");\n} else if (charCount >= 12 && hasDigit && hasSymbol) {\n  console.log("Strong");\n} else if (hasDigit || hasSymbol) {\n  console.log("Medium");\n} else {\n  console.log("Weak");\n}',
+    solution: `"use strict";
+
+let charCount = 10;
+let hasDigit = true;
+let hasSymbol = false;
+let isBanned = false;
+
+if (isBanned || charCount < 8) {
+  console.log("Rejected");
+} else if (charCount >= 12 && hasDigit && hasSymbol) {
+  console.log("Strong");
+} else if (hasDigit || hasSymbol) {
+  console.log("Medium");
+} else {
+  console.log("Weak");
+}`,
+    testType: "log",
+    tests: [
+      { label: "Strong password", inputs: { charCount: 14, hasDigit: true, hasSymbol: true, isBanned: false }, expectedLog: "Strong" },
+      { label: "Medium password", inputs: { charCount: 10, hasDigit: true, hasSymbol: false, isBanned: false }, expectedLog: "Medium" },
+      { label: "Weak (letters only)", inputs: { charCount: 10, hasDigit: false, hasSymbol: false, isBanned: false }, expectedLog: "Weak" },
+      { label: "Banned even if strong", inputs: { charCount: 14, hasDigit: true, hasSymbol: true, isBanned: true }, expectedLog: "Rejected" }
+    ]
+  },
+  {
+    id: "fs-7",
+    chapter: "2.7 – 2.11",
+    category: "scratch",
+    fromScratch: true,
+    difficulty: "Tricky",
+    title: "From Scratch: Ride Surge Fare",
+    description:
+      'Write a cab fare calculator from a blank file! Declare:\n`let kmText = "8";`\n`let isNight = true;`\n`let isPeakHour = false;`\n`const BASE_FARE = 40;`\nConvert `kmText` to `const km = Number(kmText);`, start `let fare = BASE_FARE + km * 12;`, multiply `fare *= 1.25` when `isNight || isPeakHour`, and use `? :` for `const tag = (isNight || isPeakHour) ? "Surge" : "Normal";`.',
+    providedCode: "// ZERO injected variables!\n// Declare `kmText`, `isNight`, `isPeakHour`, and `const BASE_FARE = 40` yourself.",
+    expectedText:
+      'Log `` `${tag} Fare: ${fare}` `` (e.g. `"Surge Fare: 170"`).',
+    examples: [
+      { input: 'kmText = "8", isNight = true, isPeakHour = false', output: "Surge Fare: 170" },
+      { input: 'kmText = "5", isNight = false, isPeakHour = false', output: "Normal Fare: 100" }
+    ],
+    starterCode: `"use strict";
+
+`,
+    requiredSyntax: [
+      { pattern: /\bconst\s+BASE_FARE\b/, label: "Declare `const BASE_FARE`" },
+      { pattern: /\bNumber\(/, label: "Use `Number(...)`" },
+      { pattern: /\*=/, label: "Use compound multiply `*= `" },
+      { pattern: /\|\|/, label: "Use logical OR (`||`)" },
+      { pattern: /\?[^:]+:/, label: "Use ternary (`? :`)" },
+      { pattern: /`[^`]*\$\{/, label: "Use backtick template literal `` `...${...}` ``" }
+    ],
+    hint1: "Calculate `let fare = BASE_FARE + km * 12;`, then `if (isNight || isPeakHour) { fare *= 1.25; }`.",
+    hint2: 'const km = Number(kmText);\nlet fare = BASE_FARE + km * 12;\nif (isNight || isPeakHour) {\n  fare *= 1.25;\n}\nconst tag = (isNight || isPeakHour) ? "Surge" : "Normal";\nconsole.log(`${tag} Fare: ${fare}`);',
+    solution: `"use strict";
+
+let kmText = "8";
+let isNight = true;
+let isPeakHour = false;
+const BASE_FARE = 40;
+
+const km = Number(kmText);
+let fare = BASE_FARE + km * 12;
+if (isNight || isPeakHour) {
+  fare *= 1.25;
+}
+const tag = (isNight || isPeakHour) ? "Surge" : "Normal";
+console.log(\`\${tag} Fare: \${fare}\`);`,
+    testType: "log",
+    tests: [
+      { label: "Night surge 8km", inputs: { kmText: "8", isNight: true, isPeakHour: false }, expectedLog: "Surge Fare: 170" },
+      { label: "Normal 5km", inputs: { kmText: "5", isNight: false, isPeakHour: false }, expectedLog: "Normal Fare: 100" },
+      { label: "Peak hour 10km", inputs: { kmText: "10", isNight: false, isPeakHour: true }, expectedLog: "Surge Fare: 200" }
+    ]
   }
 ];
 
@@ -1011,6 +1530,36 @@ export const SYNTAX_DRILLS = [
       const semiCount = (code.match(/;/g) || []).length;
       if (semiCount < 2) return { ok: false, msg: "End both statements with `;`." };
       return { ok: true, msg: "Good habit! Explicit semicolons prevent subtle ASI bugs." };
+    }
+  },
+  {
+    id: "dr-13",
+    chapter: "2.11",
+    topic: "Logical OR ||",
+    title: "Fallback Chain with ||",
+    prompt: 'Given `let first = "";` and `let second = "Guest";`, declare `const name` using `||` so it picks the first truthy string or `"Unknown"`.',
+    starterCode: `let first = "";\nlet second = "Guest";\n`,
+    hint: 'Chain with `||`: `const name = first || second || "Unknown";`',
+    answer: `let first = "";\nlet second = "Guest";\nconst name = first || second || "Unknown";`,
+    validate: (code, evalResult) => {
+      if (!code.includes("||")) return { ok: false, msg: "Use the logical OR `||` operator." };
+      if (evalResult?.vars?.name === "Guest") return { ok: true, msg: "Nice! `||` stops at the first truthy value (`\"Guest\"`)." };
+      return { ok: false, msg: 'Expected `name` to equal `"Guest"`.' };
+    }
+  },
+  {
+    id: "dr-14",
+    chapter: "2.11",
+    topic: "Logical && and !",
+    title: "Combine && and !",
+    prompt: "Given `let isOnline = true;` and `let isBanned = false;`, declare `const canChat` as `isOnline && !isBanned`.",
+    starterCode: `let isOnline = true;\nlet isBanned = false;\n`,
+    hint: "Negate `isBanned` with `!isBanned` and combine using `&&`.",
+    answer: `let isOnline = true;\nlet isBanned = false;\nconst canChat = isOnline && !isBanned;`,
+    validate: (code, evalResult) => {
+      if (!code.includes("&&") || !code.includes("!")) return { ok: false, msg: "Use both `&&` and `!`." };
+      if (evalResult?.vars?.canChat === true) return { ok: true, msg: "Spot on! `!isBanned` flips `false` to `true`." };
+      return { ok: false, msg: "Expected `canChat` to be `true`." };
     }
   }
 ];

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JS Forge — JavaScript Fundamentals Practice Lab (1.1 – 2.10)</title>
+  <title>JS Forge — JavaScript Fundamentals Practice Lab (1.1 – 2.11)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -15,7 +15,7 @@
       <div class="brand">
         <div class="brand-badge">JS</div>
         <div>
-          <div class="brand-title">JS Forge <span class="syllabus-pill">Ch. 1.1 – 2.10</span></div>
+          <div class="brand-title">JS Forge <span class="syllabus-pill">Ch. 1.1 – 2.11</span></div>
           <div class="brand-sub">Practice Lab matched to your javascript.info progress</div>
         </div>
       </div>
@@ -37,9 +37,9 @@
 
       <div class="header-actions">
         <div class="progress-summary" id="progress-summary" title="Overall mastery across solved challenges, drills, and quizzes">
-          <span class="stat-pill"><strong id="stat-challenges">0/18</strong> Code</span>
-          <span class="stat-pill"><strong id="stat-drills">0/12</strong> Drills</span>
-          <span class="stat-pill"><strong id="stat-quizzes">0/24</strong> Quiz</span>
+          <span class="stat-pill"><strong id="stat-challenges">0/29</strong> Code</span>
+          <span class="stat-pill"><strong id="stat-drills">0/14</strong> Drills</span>
+          <span class="stat-pill"><strong id="stat-quizzes">0/30</strong> Quiz</span>
         </div>
         <button class="btn btn-ghost" id="btn-roadmap" type="button">Syllabus Scope</button>
       </div>
@@ -52,7 +52,9 @@
           <div class="sidebar-header">
             <h2>Challenges</h2>
             <select id="challenge-filter" class="select-input" aria-label="Filter challenges by topic">
-              <option value="all">All Topics (18)</option>
+              <option value="all">All Topics (29)</option>
+              <option value="scratch">From Scratch (Blank File)</option>
+              <option value="logical">Logical Operators || && ! (2.11)</option>
               <option value="basics">Intro, Strict & Variables</option>
               <option value="types">Data Types & Conversions</option>
               <option value="operators">Operators & Math</option>
@@ -116,6 +118,14 @@
                 <button class="btn btn-secondary btn-sm" id="btn-run-code" type="button" title="Run code (Ctrl + Enter)">▶ Run</button>
                 <button class="btn btn-primary btn-sm" id="btn-test-code" type="button" title="Run all test cases (Ctrl + Shift + Enter)">✓ Run Tests</button>
               </div>
+            </div>
+
+            <div class="setup-strip" id="setup-strip">
+              <div class="setup-strip-head">
+                <span class="setup-label" id="setup-label">Hidden Setup (Injected by Test Runner)</span>
+                <div class="case-pills" id="case-pills"></div>
+              </div>
+              <pre class="setup-code" id="setup-code"></pre>
             </div>
 
             <div class="editor-container">
@@ -218,14 +228,15 @@
             </div>
             <div class="quiz-controls">
               <select id="quiz-filter" class="select-input" aria-label="Filter quizzes">
-                <option value="all">All Questions (24)</option>
+                <option value="all">All Questions (30)</option>
+                <option value="logical">Logical Operators (2.11)</option>
                 <option value="basics">Intro, Strict & Variables</option>
                 <option value="types">Types & Conversions</option>
                 <option value="operators">Operators & Maths</option>
                 <option value="comparisons">Comparisons</option>
                 <option value="conditionals">Conditionals (if / ?)</option>
               </select>
-              <span id="quiz-counter" class="counter-pill">1 / 24</span>
+              <span id="quiz-counter" class="counter-pill">1 / 30</span>
             </div>
           </div>
 
@@ -270,6 +281,7 @@
                   <option value="operators">Prefix / Postfix & Concatenation (2.8)</option>
                   <option value="comparisons">Weird Comparisons: null vs 0 (2.9)</option>
                   <option value="conditionals">Ternary & Conditional Branching (2.10)</option>
+                  <option value="logical">Logical Operators: ||, &&, ! (2.11)</option>
                   <option value="interaction">Browser Interaction: prompt & confirm (2.6)</option>
                 </select>
                 <button class="btn btn-ghost btn-sm" id="btn-sandbox-clear-code" type="button">Clear</button>
@@ -324,7 +336,7 @@
       <div class="modal-header">
         <div>
           <h2 id="roadmap-title">Your Active Syllabus Scope (javascript.info)</h2>
-          <p>Exercises here strictly stick to chapters you've completed so far—nothing ahead of 2.10.</p>
+          <p>Exercises here strictly stick to chapters you've completed so far—nothing ahead of 2.11.</p>
         </div>
         <button class="btn btn-ghost btn-sm" id="btn-close-roadmap" type="button">✕</button>
       </div>

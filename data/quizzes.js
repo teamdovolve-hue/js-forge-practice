@@ -351,5 +351,92 @@ export const QUIZZES = [
     correctIndex: 1,
     explanation:
       "`+` runs first (`3`), then `>` compares `3 > 4` (`false`), and finally `? :` picks `'Small'`."
+  },
+  {
+    id: "q-25",
+    chapter: "2.11",
+    category: "logical",
+    topic: "OR (||) Return Value",
+    question: "What does `console.log(null || 2 || undefined)` print?",
+    code: `console.log(null || 2 || undefined);`,
+    options: ["true", "null", "2", "undefined"],
+    correctIndex: 2,
+    explanation:
+      "`||` returns the FIRST truthy value in its original form—not `true`. `null` is falsy, `2` is truthy, so `2` is returned immediately."
+  },
+  {
+    id: "q-26",
+    chapter: "2.11",
+    category: "logical",
+    topic: "OR Short-Circuiting",
+    question: "What will this code output in order?",
+    code: `console.log(console.log(1) || 2 || console.log(3));`,
+    options: [
+      "1, then 2, then 3",
+      "1, then 2 (3 never runs)",
+      "1, then undefined",
+      "2 only"
+    ],
+    correctIndex: 1,
+    explanation:
+      "`console.log(1)` prints `1` and returns `undefined` (falsy). Then `||` checks `2` (truthy!), stops short-circuiting, and the outer `console.log` prints `2`. `console.log(3)` is never reached!"
+  },
+  {
+    id: "q-27",
+    chapter: "2.11",
+    category: "logical",
+    topic: "AND (&&) Return Value",
+    question: "What is logged by `1 && null && 2`?",
+    code: `console.log(1 && null && 2);`,
+    options: ["false", "1", "null", "2"],
+    correctIndex: 2,
+    explanation:
+      "`&&` finds and returns the FIRST falsy value (`null`), or the last value if all are truthy."
+  },
+  {
+    id: "q-28",
+    chapter: "2.11",
+    category: "logical",
+    topic: "Precedence: && vs ||",
+    question: "What does `null || 2 && 3 || 4` evaluate to?",
+    code: `console.log(null || 2 && 3 || 4);`,
+    options: ["2", "3", "4", "true"],
+    correctIndex: 1,
+    explanation:
+      "`&&` has higher precedence than `||`, so `2 && 3` runs first and returns `3`. Then `null || 3 || 4` returns the first truthy value: `3`."
+  },
+  {
+    id: "q-29",
+    chapter: "2.11",
+    category: "logical",
+    topic: "Double NOT (!!)",
+    question: 'What does `console.log(!!"0", !!0)` print?',
+    code: `console.log(!!"0", !!0);`,
+    options: [
+      "false false",
+      "true false",
+      '"0" 0',
+      "true true"
+    ],
+    correctIndex: 1,
+    explanation:
+      'Double NOT (`!!`) converts a value to a strict boolean (same as `Boolean(...)`). `"0"` is a non-empty string (`true`), while `0` is falsy (`false`).'
+  },
+  {
+    id: "q-30",
+    chapter: "2.11",
+    category: "logical",
+    topic: "Truthiness in if with || / &&",
+    question: "Which of these `if` blocks WILL execute?",
+    code: `if (-1 || 0) console.log("first");\nif (-1 && 0) console.log("second");\nif (null || -1 && 1) console.log("third");`,
+    options: [
+      '"first" and "third"',
+      '"first" only',
+      '"second" and "third"',
+      "All three"
+    ],
+    correctIndex: 0,
+    explanation:
+      "`-1 || 0` evaluates to `-1` (truthy -> runs). `-1 && 0` evaluates to `0` (falsy -> skipped). `null || -1 && 1` evaluates `-1 && 1` (`1`), then `null || 1` (`1`, truthy -> runs)."
   }
 ];

@@ -35,6 +35,147 @@ export function formatDisplay(val) {
   return String(val);
 }
 
+export function formatJsLiteral(val) {
+  if (typeof val === "bigint") return `${val}n`;
+  if (typeof val === "undefined") return "undefined";
+  if (val === null) return "null";
+  if (typeof val === "number" && Number.isNaN(val)) return "NaN";
+  if (typeof val === "string") return JSON.stringify(val);
+  return String(val);
+}
+
+export function getReadableType(val) {
+  if (val === null) return "null";
+  if (typeof val === "number" && Number.isNaN(val)) return "number (NaN)";
+  return typeof val;
+}
+
+export function formatTestInputs(tc) {
+  const parts = [];
+  for (const [k, v] of Object.entries(tc.inputs || {})) {
+    parts.push(`${k} = ${formatJsLiteral(v)}`);
+  }
+  if (tc.mockPrompt !== undefined) {
+    parts.push(`prompt() -> ${tc.mockPrompt === null ? "null" : JSON.stringify(tc.mockPrompt)}`);
+  }
+  if (tc.mockConfirm !== undefined) {
+    parts.push(`confirm() -> ${String(tc.mockConfirm)}`);
+  }
+  return parts.length ? parts.join(", ") : "(no inputs)";
+}
+
+export function buildSetupPreview(challenge, tc) {
+  if (!tc) return "";
+  const lines = [];
+  for (const [k, v] of Object.entries(tc.inputs || {})) {
+    lines.push(`let ${k} = ${formatJsLiteral(v)};`);
+  }
+  if (tc.mockPrompt !== undefined) {
+    lines.push(`// prompt() returns: ${tc.mockPrompt === null ? "null" : JSON.stringify(tc.mockPrompt)}`);
+  }
+  if (tc.mockConfirm !== undefined) {
+    lines.push(`// confirm() returns: ${String(tc.mockConfirm)}`);
+  }
+  if (challenge.fromScratch) {
+    return `// Blank File Mode — nothing injected!\n// For ${tc.label}, the test runner swaps your top declarations to:\n${lines.join("\n")}`;
+  }
+  return lines.join("\n");
+}
+
+function stripComments(code) {
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/.*$/gm, "");
+}
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function rewriteScratchInputs(code, inputs) {
+  const stripped = stripComments(code);
+  let rewritten = code;
+
+  for (const [varName, val] of Object.entries(inputs || {})) {
+    const declCheck = new RegExp(`\\b(?:let|const|var)\\s+${escapeRegExp(varName)}\\b`);
+    if (!declCheck.test(stripped)) {
+      return {
+        ok: false,
+        error: `Missing variable declaration: declare \`let ${varName} = ...;\` at the top of your script.`
+      };
+    }
+
+    const assignCheck = new RegExp(
+      `(\\b(?:let|const|var)\\s+${escapeRegExp(varName)}\\s*=\\s*)((['"\`])(?:\\\\.|(?!\\3).)*\\3|[^;\\n]+)`
+    );
+    if (!assignCheck.test(rewritten)) {
+      return {
+        ok: false,
+        error: `Initialize \`${varName}\` with a value on its declaration line (e.g. \`let ${varName} = ${formatJsLiteral(val)};\`).`
+      };
+    }
+    rewritten = rewritten.replace(assignCheck, `$1${formatJsLiteral(val)}`);
+  }
+
+  return { ok: true, code: rewritten };
+}
+
+export function checkRequiredSyntax(challenge, code) {
+  const rules = challenge.requiredSyntax || [];
+  if (!rules.length) return { ok: true, missing: [] };
+  const stripped = stripComments(code);
+  const missing = rules
+    .filter((r) => !r.pattern.test(stripped))
+    .map((r) => r.label);
+  return { ok: missing.length === 0, missing };
+}
+
+function diagnoseMismatch(expected, actual, isMissingLog = false) {
+  if (isMissingLog) {
+    return {
+      kind: "missing_log",
+      note: "No `console.log(...)` output was produced."
+    };
+  }
+  const expType = getReadableType(expected);
+  const actType = getReadableType(actual);
+  if (expType !== actType) {
+    return {
+      kind: "type",
+      note: `Type mismatch: expected ${expType}, got ${actType}.`
+    };
+  }
+  if (typeof expected === "string" && typeof actual === "string") {
+    if (expected.trim() === actual.trim()) {
+      return {
+        kind: "whitespace",
+        note: "Leading or trailing whitespace mismatch (spaces shown as ·)."
+      };
+    }
+    if (expected.replace(/\s+/g, "") === actual.replace(/\s+/g, "")) {
+      return {
+        kind: "whitespace",
+        note: "Extra or missing spaces/newlines inside the string (spaces shown as ·)."
+      };
+    }
+    const stripPunct = (s) => s.replace(/[^\w\s]/g, "");
+    if (stripPunct(expected) === stripPunct(actual)) {
+      return {
+        kind: "punctuation",
+        note: "Punctuation mismatch—check commas, colons, quotes, or symbols."
+      };
+    }
+    return {
+      kind: "punctuation",
+      note: "Character mismatch—highlighted differences shown below."
+    };
+  }
+  return {
+    kind: "value",
+    note: "Value does not match expected output."
+  };
+}
+
 function buildWorkerSource() {
   return `
     self.onmessage = function (e) {
@@ -81,12 +222,11 @@ function buildWorkerSource() {
         const argNames = ["console", "alert", "prompt", "confirm", ...inputEntries.map(([k]) => k)];
         const argValues = [fakeConsole, fakeAlert, fakePrompt, fakeConfirm, ...inputEntries.map(([, v]) => v)];
 
-        // Extract top-level var/let/const names to inspect after execution
         const varCheckLines = (targetVars || [])
+          .filter(Boolean)
           .map((name) => "try { __captured[" + JSON.stringify(name) + "] = serialize(" + name + "); } catch (_) {}")
           .join("\\n");
 
-        // Respect leading "use strict" if user wrote it by hoisting it outside wrapper
         const hasStrict = /^\\s*["']use strict["']\\s*;?/.test(code);
         const body = (hasStrict ? '"use strict";\\n' : "") + code + "\\nconst __captured = {};\\n" + varCheckLines + "\\nreturn __captured;";
 
@@ -193,57 +333,174 @@ export function valuesEqual(actual, expected) {
 
 export async function gradeChallenge(challenge, code) {
   const results = [];
+
+  if (challenge.fromScratch) {
+    const syntaxCheck = checkRequiredSyntax(challenge, code);
+    if (!syntaxCheck.ok) {
+      return [
+        {
+          label: "Required Syntax & Structure Check",
+          pass: false,
+          inputsSummary: "Static check on your blank-file script",
+          expectedRaw: syntaxCheck.missing.join(" | "),
+          expectedFormatted: syntaxCheck.missing.join(" | "),
+          expectedType: "required syntax",
+          actualRaw: "Missing required pattern(s)",
+          actualFormatted: `Missing: ${syntaxCheck.missing.join(", ")}`,
+          actualType: "syntax check",
+          mismatchKind: "syntax",
+          mismatchNote: `Make sure your code uses: ${syntaxCheck.missing.join(", ")}`,
+          error: true
+        }
+      ];
+    }
+  }
+
   for (const tc of challenge.tests) {
+    const inputsSummary = formatTestInputs(tc);
+    let execCode = code;
+    let execInputs = tc.inputs;
+
+    if (challenge.fromScratch) {
+      const prep = rewriteScratchInputs(code, tc.inputs);
+      if (!prep.ok) {
+        results.push({
+          label: tc.label,
+          pass: false,
+          inputsSummary,
+          expectedRaw: tc.expectedLog,
+          expectedFormatted: formatDisplay(tc.expectedLog),
+          expectedType: "string (console.log)",
+          actualRaw: prep.error,
+          actualFormatted: prep.error,
+          actualType: "declaration error",
+          mismatchKind: "syntax",
+          mismatchNote: prep.error,
+          error: true
+        });
+        continue;
+      }
+      execCode = prep.code;
+      execInputs = {};
+    }
+
     const res = await runInSandbox({
-      code,
-      inputs: tc.inputs,
+      code: execCode,
+      inputs: execInputs,
       mockPrompt: tc.mockPrompt,
       mockConfirm: tc.mockConfirm,
-      targetVars: [challenge.targetVar]
+      targetVars: challenge.targetVar ? [challenge.targetVar] : []
     });
 
     if (!res.ok) {
+      const expectedTarget = challenge.testType === "log" ? tc.expectedLog : tc.expectedVar;
       results.push({
         label: tc.label,
         pass: false,
-        expected: formatDisplay(tc.expectedVar),
-        actual: res.error,
+        inputsSummary,
+        expectedRaw: expectedTarget,
+        expectedFormatted: formatDisplay(expectedTarget),
+        expectedType: getReadableType(expectedTarget),
+        actualRaw: res.error,
+        actualFormatted: res.error,
+        actualType: "runtime error",
+        mismatchKind: "error",
+        mismatchNote: res.error,
         error: true
+      });
+      continue;
+    }
+
+    if (challenge.testType === "log") {
+      const logLines = res.logs.filter((l) => l.type === "log").map((l) => l.text);
+      const hasLogs = logLines.length > 0;
+      const actualJoined = hasLogs ? logLines.join("\n") : undefined;
+      const pass = hasLogs && actualJoined === tc.expectedLog;
+      const diag = pass ? { kind: "none", note: "" } : diagnoseMismatch(tc.expectedLog, actualJoined, !hasLogs);
+
+      results.push({
+        label: tc.label,
+        pass,
+        inputsSummary,
+        expectedRaw: tc.expectedLog,
+        expectedFormatted: formatDisplay(tc.expectedLog),
+        expectedType: getReadableType(tc.expectedLog),
+        actualRaw: actualJoined,
+        actualFormatted: hasLogs ? formatDisplay(actualJoined) : "(no console.log output)",
+        actualType: hasLogs ? getReadableType(actualJoined) : "undefined",
+        mismatchKind: diag.kind,
+        mismatchNote: diag.note,
+        error: false
       });
       continue;
     }
 
     const actualVar = res.vars[challenge.targetVar];
     const varMatch = valuesEqual(actualVar, tc.expectedVar);
+    const logLine = res.logs.find((l) => l.type === "log");
+    const hasLog = Boolean(logLine);
     let logMatch = true;
     if (challenge.testType === "var_and_log" && tc.expectedLog !== undefined) {
-      const logLine = res.logs.find((l) => l.type === "log");
-      logMatch = logLine ? logLine.text === tc.expectedLog : false;
+      logMatch = hasLog && logLine.text === tc.expectedLog;
     }
 
-    results.push({
-      label: tc.label,
-      pass: varMatch && logMatch,
-      expected: formatDisplay(tc.expectedVar),
-      actual:
-        !varMatch
-          ? `${challenge.targetVar} = ${formatDisplay(actualVar)}`
-          : !logMatch
-          ? `console.log missing/mismatch (expected "${tc.expectedLog}")`
-          : formatDisplay(actualVar),
-      error: false
-    });
+    if (!varMatch) {
+      const diag = diagnoseMismatch(tc.expectedVar, actualVar, false);
+      results.push({
+        label: tc.label,
+        pass: false,
+        inputsSummary,
+        expectedRaw: tc.expectedVar,
+        expectedFormatted: formatDisplay(tc.expectedVar),
+        expectedType: getReadableType(tc.expectedVar),
+        actualRaw: actualVar,
+        actualFormatted: formatDisplay(actualVar),
+        actualType: getReadableType(actualVar),
+        mismatchKind: diag.kind,
+        mismatchNote: diag.note,
+        error: false
+      });
+    } else if (!logMatch) {
+      const actualLogVal = hasLog ? logLine.text : undefined;
+      const diag = diagnoseMismatch(tc.expectedLog, actualLogVal, !hasLog);
+      results.push({
+        label: tc.label,
+        pass: false,
+        inputsSummary,
+        expectedRaw: tc.expectedLog,
+        expectedFormatted: formatDisplay(tc.expectedLog),
+        expectedType: `${getReadableType(tc.expectedLog)} (console.log)`,
+        actualRaw: actualLogVal,
+        actualFormatted: hasLog ? formatDisplay(actualLogVal) : "(no console.log output)",
+        actualType: hasLog ? `${getReadableType(actualLogVal)} (console.log)` : "undefined",
+        mismatchKind: diag.kind,
+        mismatchNote: `Variable \`${challenge.targetVar}\` matched, but console.log failed: ${diag.note}`,
+        error: false
+      });
+    } else {
+      results.push({
+        label: tc.label,
+        pass: true,
+        inputsSummary,
+        expectedRaw: tc.expectedVar,
+        expectedFormatted: formatDisplay(tc.expectedVar),
+        expectedType: getReadableType(tc.expectedVar),
+        actualRaw: actualVar,
+        actualFormatted: formatDisplay(actualVar),
+        actualType: getReadableType(actualVar),
+        mismatchKind: "none",
+        mismatchNote: "",
+        error: false
+      });
+    }
   }
   return results;
 }
 
 /**
  * Stateful REPL evaluator for the Interactive JS Terminal (Mode 4)
- * Uses an indirect eval scope object + console capture so variables declared
- * in one command persist across commands like Chrome DevTools!
  */
 export function createReplSession() {
-  const envLogs = [];
   let stateCodeHistory = [];
 
   function runScript(code, onLog, useBrowserDialogs = true) {
@@ -322,7 +579,6 @@ export function createReplSession() {
       return r;
     };
 
-    // Replay prior declarations + evaluate current line
     const prior = stateCodeHistory.join("\n");
     const isDeclaration = /^\s*(let|const|var)\s+/.test(trimmed);
 
@@ -334,7 +590,6 @@ export function createReplSession() {
         return { ok: true, logs, value: undefined, hasValue: false };
       }
 
-      // Try evaluating as expression first (like DevTools)
       let fn;
       let isExpr = true;
       try {
@@ -367,7 +622,6 @@ export function createReplSession() {
 
   function resetRepl() {
     stateCodeHistory = [];
-    envLogs.length = 0;
   }
 
   return { runScript, evalReplLine, resetRepl };
