@@ -1,14 +1,16 @@
-import { SYLLABUS_GROUPS } from "./data/syllabus.js?v=5";
-import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js?v=5";
-import { QUIZZES } from "./data/quizzes.js?v=5";
+import { SYLLABUS_GROUPS } from "./data/syllabus.js?v=6";
+import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js?v=6";
+import { QUIZZES } from "./data/quizzes.js?v=6";
 import {
   runInSandbox,
   gradeChallenge,
   createReplSession,
   formatDisplay,
   formatJsLiteral,
-  formatTestInputs
-} from "./runner.js?v=5";
+  formatTestInputs,
+  rewriteScratchInputs,
+  valuesEqual
+} from "./runner.js?v=6";
 
 const STORAGE_KEY = "js_forge_progress_v1";
 
@@ -143,16 +145,21 @@ const chGivenLabel = document.getElementById("ch-given-label");
 const chGivenEl = document.getElementById("ch-given");
 const chGivenNoteEl = document.getElementById("ch-given-note");
 const chExamplesCard = document.getElementById("ch-examples-card");
+const chCasesHelperEl = document.getElementById("ch-cases-helper");
 const chExamplesEl = document.getElementById("ch-examples");
 const hintBoxEl = document.getElementById("hint-box");
 const chEditor = document.getElementById("ch-editor");
 const chLineNumbers = document.getElementById("ch-line-numbers");
 const chTermOutput = document.getElementById("ch-terminal-output");
 const chTestResults = document.getElementById("ch-test-results");
+const chTermForm = document.getElementById("ch-term-form");
+const chTermInput = document.getElementById("ch-term-input");
 const testCountBadge = document.getElementById("test-count-badge");
 const execTimeEl = document.getElementById("exec-time");
 const termTabBtns = document.querySelectorAll(".term-tab");
 const btnSolution = document.getElementById("btn-solution");
+const chCmdHistory = [];
+let chCmdCursor = -1;
 
 function getCurrentChallenge() {
   return CHALLENGES.find((c) => c.id === state.challengeId) || CHALLENGES[0];
@@ -235,7 +242,7 @@ function updateSolutionButton(ch) {
 function resetChallengeTerminal() {
   testCountBadge.textContent = "";
   execTimeEl.textContent = "";
-  chTermOutput.innerHTML = `<div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to run your code, or <strong>Run Tests</strong> (Ctrl+Shift+Enter) to check all cases.</div>`;
+  chTermOutput.innerHTML = `<div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to run your code, or type <code>case(1)</code>, <code>case(2)</code>, or <code>cases</code> below.</div>`;
   chTestResults.innerHTML = `<div class="term-muted">Click <strong>Run Tests</strong> to verify all cases.</div>`;
   setTerminalTab("output");
 }
@@ -284,6 +291,7 @@ function renderCurrentChallenge() {
   chExamplesEl.innerHTML = "";
   if (ch.tests && ch.tests.length > 0) {
     chExamplesCard.hidden = false;
+    chCasesHelperEl.innerHTML = `Write <strong>one</strong> general solution — <strong>Run Tests</strong> checks your code against all ${ch.tests.length} cases below (or type <code>case(1)</code>, <code>case(2)</code> in the terminal).`;
     ch.tests.forEach((tc, idx) => {
       const row = document.createElement("div");
       row.className = "example-row";
@@ -551,7 +559,169 @@ async function runChallengeTests() {
     banner.textContent = `All ${results.length} tests passed! Great job.`;
     chTestResults.prepend(banner);
   }
+  chTestResults.scrollTop = 0;
 }
+
+async function runSpecificCaseInTerminal(caseNumber) {
+  const ch = getCurrentChallenge();
+  setTerminalTab("output");
+
+  if (!Number.isInteger(caseNumber) || caseNumber < 1 || caseNumber > ch.tests.length) {
+    appendTermLine(
+      chTermOutput,
+      "error",
+      `Invalid case(${caseNumber}). Available cases for "${ch.title}": 1 to ${ch.tests.length}. Type cases to list all.`
+    );
+    chTermOutput.scrollTop = chTermOutput.scrollHeight;
+    return;
+  }
+
+  const tc = ch.tests[caseNumber - 1];
+  appendTermLine(
+    chTermOutput,
+    "system",
+    `--- Case ${caseNumber} (${tc.label}): ${formatTestInputs(tc)} ---`
+  );
+
+  let execCode = chEditor.value;
+  let execInputs = tc.inputs;
+  if (ch.fromScratch) {
+    const prep = rewriteScratchInputs(chEditor.value, tc.inputs);
+    if (!prep.ok) {
+      appendTermLine(chTermOutput, "error", prep.error);
+      chTermOutput.scrollTop = chTermOutput.scrollHeight;
+      return;
+    }
+    execCode = prep.code;
+    execInputs = {};
+  }
+
+  const res = await runInSandbox({
+    code: execCode,
+    inputs: execInputs,
+    mockPrompt: tc.mockPrompt,
+    mockConfirm: tc.mockConfirm,
+    targetVars: ch.targetVar ? [ch.targetVar] : []
+  });
+
+  execTimeEl.textContent = res.ms ? `${res.ms} ms` : "";
+  res.logs.forEach((l) => appendTermLine(chTermOutput, l.type, l.text));
+
+  if (!res.ok) {
+    appendTermLine(chTermOutput, "error", res.error);
+  } else if (ch.testType === "log") {
+    const actualLog = res.logs.filter((l) => l.type === "log").map((l) => l.text).join("\n");
+    const passed = actualLog === tc.expectedLog;
+    appendTermLine(
+      chTermOutput,
+      passed ? "success" : "warn",
+      passed
+        ? `Case ${caseNumber} PASS -> ${formatDisplay(actualLog)}`
+        : `Case ${caseNumber} FAIL -> Expected ${formatDisplay(tc.expectedLog)}, got ${formatDisplay(actualLog || "(no console.log)")}`
+    );
+  } else {
+    const actualVar = res.vars[ch.targetVar];
+    const varMatch = valuesEqual(actualVar, tc.expectedVar);
+    const firstLog = res.logs.find((l) => l.type === "log")?.text;
+    const logMatch = ch.testType !== "var_and_log" || firstLog === tc.expectedLog;
+    const passed = varMatch && logMatch;
+    appendTermLine(
+      chTermOutput,
+      passed ? "success" : "warn",
+      passed
+        ? `Case ${caseNumber} PASS -> ${ch.targetVar} = ${formatDisplay(actualVar)}`
+        : !varMatch
+        ? `Case ${caseNumber} FAIL -> Expected ${ch.targetVar} = ${formatDisplay(tc.expectedVar)}, got ${formatDisplay(actualVar)}`
+        : `Case ${caseNumber} FAIL -> ${ch.targetVar} matched, but expected console.log("${tc.expectedLog}")`
+    );
+  }
+  chTermOutput.scrollTop = chTermOutput.scrollHeight;
+}
+
+function listCasesInTerminal() {
+  const ch = getCurrentChallenge();
+  setTerminalTab("output");
+  appendTermLine(chTermOutput, "system", `--- All ${ch.tests.length} cases for "${ch.title}" ---`);
+  ch.tests.forEach((tc, idx) => {
+    const expectedStr =
+      ch.testType === "log"
+        ? formatDisplay(tc.expectedLog)
+        : `${ch.targetVar} = ${formatDisplay(tc.expectedVar)}`;
+    appendTermLine(
+      chTermOutput,
+      "log",
+      `case(${idx + 1}) [${tc.label}]: ${formatTestInputs(tc)}  ->  Expected: ${expectedStr}`
+    );
+  });
+  appendTermLine(chTermOutput, "system", "Tip: Type case(1), case(2), ... to run your code on a specific case.");
+  chTermOutput.scrollTop = chTermOutput.scrollHeight;
+}
+
+chTermForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const cmd = chTermInput.value.trim();
+  if (!cmd) return;
+  chCmdHistory.unshift(cmd);
+  chCmdCursor = -1;
+  chTermInput.value = "";
+  setTerminalTab("output");
+  appendTermLine(chTermOutput, "log", `> ${cmd}`);
+
+  const lower = cmd.toLowerCase();
+  if (lower === "clear" || lower === ".clear") {
+    chTermOutput.innerHTML = `<div class="term-muted">Console cleared. Type <code>case(1)</code> or <code>cases</code> anytime.</div>`;
+    execTimeEl.textContent = "";
+    return;
+  }
+  if (lower === "help" || lower === ".help") {
+    appendTermLine(chTermOutput, "system", "Commands: case(1), case(2), ... | cases (list all) | clear | or any JS expression");
+    chTermOutput.scrollTop = chTermOutput.scrollHeight;
+    return;
+  }
+  if (lower === "cases" || lower === "cases()" || lower === "list") {
+    listCasesInTerminal();
+    return;
+  }
+
+  const caseMatch = cmd.match(/^case\s*(?:\(\s*(-?\d+)\s*\)|\s+(-?\d+))$/i);
+  if (caseMatch) {
+    const num = Number(caseMatch[1] ?? caseMatch[2]);
+    await runSpecificCaseInTerminal(num);
+    return;
+  }
+
+  // Fallback: evaluate quick JS expression in sandbox
+  const res = await runInSandbox({
+    code: `console.log(${cmd});`,
+    inputs: {}
+  });
+  if (res.ok && res.logs.length > 0) {
+    appendTermLine(chTermOutput, "system", `<- ${res.logs[0].text}`);
+  } else if (!res.ok) {
+    appendTermLine(chTermOutput, "error", `${res.error} (Tip: use case(1), case(2), or cases)`);
+  }
+  chTermOutput.scrollTop = chTermOutput.scrollHeight;
+});
+
+chTermInput.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowUp") {
+    if (chCmdCursor + 1 < chCmdHistory.length) {
+      e.preventDefault();
+      chCmdCursor++;
+      chTermInput.value = chCmdHistory[chCmdCursor];
+    }
+  } else if (e.key === "ArrowDown") {
+    if (chCmdCursor > 0) {
+      e.preventDefault();
+      chCmdCursor--;
+      chTermInput.value = chCmdHistory[chCmdCursor];
+    } else if (chCmdCursor === 0) {
+      e.preventDefault();
+      chCmdCursor = -1;
+      chTermInput.value = "";
+    }
+  }
+});
 
 document.getElementById("btn-run-code").addEventListener("click", runChallengeSample);
 document.getElementById("btn-test-code").addEventListener("click", runChallengeTests);

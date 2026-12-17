@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
@@ -88,6 +88,7 @@
 
               <div class="spec-card" id="ch-examples-card">
                 <div class="spec-label">Examples (Cases Tested)</div>
+                <div class="cases-helper" id="ch-cases-helper"></div>
                 <div id="ch-examples" class="examples-list"></div>
               </div>
 
@@ -142,11 +143,24 @@
               </div>
 
               <div class="terminal-body" id="ch-terminal-output">
-                <div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to see console output, or <strong>Run Tests</strong> (Ctrl+Shift+Enter) to grade your solution.</div>
+                <div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to run your code, or type <code>case(1)</code>, <code>case(2)</code>, or <code>cases</code> below.</div>
               </div>
               <div class="terminal-body" id="ch-test-results" hidden>
                 <div class="term-muted">Run tests to check your code against all edge cases.</div>
               </div>
+              <form class="repl-input-row ch-term-cmd-row" id="ch-term-form">
+                <span class="repl-prompt">&gt;</span>
+                <input
+                  type="text"
+                  id="ch-term-input"
+                  class="repl-input"
+                  placeholder="Type case(1), case(2), cases, or clear and press Enter..."
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Challenge terminal command"
+                />
+                <button class="btn btn-secondary btn-xs" type="submit">Run</button>
+              </form>
             </div>
           </div>
         </div>
@@ -336,6 +350,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
 </body>
 </html>
