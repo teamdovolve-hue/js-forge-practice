@@ -16,7 +16,7 @@ export const CHALLENGES = [
     difficulty: "Warmup",
     title: "Template Literal Greeter",
     description:
-      'Using the given `userName` and `dayCount` variables, create `let greeting` equal to `"Hello, <userName>! Day <dayCount> of JS."` using a backtick template literal (not `+`), and log it with `console.log(greeting)`.',
+      'Using the given `userName` and `dayCount`, build the string `"Hello, <userName>! Day <dayCount> of JS."` without using string addition, store it in `greeting`, and log it to the console.',
     providedCode: `let userName = ...;\nlet dayCount = ...;`,
     expectedText:
       'Declare `let greeting` equal to `"Hello, <userName>! Day <dayCount> of JS."` and call `console.log(greeting)`.',
@@ -25,12 +25,10 @@ export const CHALLENGES = [
       { input: 'userName = "Ada", dayCount = 1', output: '"Hello, Ada! Day 1 of JS."' }
     ],
     starterCode: `"use strict";
+// Given: userName, dayCount
 
-// Provided in scope: userName, dayCount
-let greeting = \`\`;
-console.log(greeting);
 `,
-    hint1: "Template literals use backticks (`...`) and embed expressions with ${variableName}.",
+    hint1: "Template literals use backticks (`...`) to embed variables cleanly without `+`.",
     hint2: "let greeting = `Hello, ${userName}! Day ${dayCount} of JS.`;",
     solution: `"use strict";
 
@@ -60,7 +58,7 @@ console.log(greeting);`,
     difficulty: "Warmup",
     title: "Strict Variable Swap",
     description:
-      'Under `"use strict"`, swap the values held in `a` and `b` using a temporary variable `temp`, then store the formatted result `"a=<a_value>, b=<b_value>"` in `result`.',
+      'Swap the values stored in `a` and `b`, then store the formatted text `"a=<new_a>, b=<new_b>"` in `result`.',
     providedCode: `let a = ...;\nlet b = ...;`,
     expectedText:
       "`a` should hold the original `b`, `b` should hold the original `a`, and `result` should match `a=${a}, b=${b}`.",
@@ -69,15 +67,11 @@ console.log(greeting);`,
       { input: 'a = "first", b = "second"', output: 'result = "a=second, b=first"' }
     ],
     starterCode: `"use strict";
+// Given: a, b
 
-// Provided in scope: a, b
-// Swap a and b using a temporary variable:
-
-let result = \`a=\${a}, b=\${b}\`;
-console.log(result);
 `,
-    hint1: "If you assign a = b directly, the original value of a is lost. Save it in `let temp = a;` first.",
-    hint2: "let temp = a;\na = b;\nb = temp;",
+    hint1: "If you assign `a = b` directly, the original value of `a` is lost. Save it in a temporary variable `let temp = a;` first.",
+    hint2: "let temp = a;\na = b;\nb = temp;\nlet result = `a=${a}, b=${b}`;",
     solution: `"use strict";
 
 let temp = a;
@@ -100,7 +94,7 @@ console.log(result);`,
     difficulty: "Warmup",
     title: "Data Type Inspector",
     description:
-      "Inspect any given `value` using `typeof` and store a clean report string in `report` formatted as `<type>:<stringValue>`. Watch out: `typeof null` in JS is famously weird!",
+      'Find the JavaScript data type of `value`, then store `"<type>:<stringValue>"` in `report`. Watch out for special values like `null`!',
     providedCode: `let value = ...;`,
     expectedText:
       'Set `let report` to `${typeof value}:${String(value)}`. Log it if you want to verify.',
@@ -110,14 +104,10 @@ console.log(result);`,
       { input: "value = undefined", output: '"undefined:undefined"' }
     ],
     starterCode: `"use strict";
+// Given: value
 
-// Provided in scope: value
-let typeName;
-let report;
-
-console.log(report);
 `,
-    hint1: "Use `typeof value` to get the type string, and `String(value)` inside a template literal.",
+    hint1: "Use `typeof value` to read the type name, and `String(value)` to convert `value` safely (even for `null` and `undefined`).",
     hint2: "let typeName = typeof value;\nlet report = `${typeName}:${String(value)}`;",
     solution: `"use strict";
 
@@ -140,7 +130,7 @@ console.log(report);`,
     difficulty: "Medium",
     title: "Strict Numeric & Truthy Converter",
     description:
-      'You receive `rawInput` (often a string from a prompt like `"  42  "`, `"0"`, `""`, or `"hello"`). Convert it to a number in `num` and to a boolean in `rawBool`. Wait: remember `"0"` as a string is truthy, while `0` as a number is falsy! Store `"num=<num>,rawBool=<rawBool>,numBool=<numBool>"` in `summary`.',
+      'Convert `rawInput` into a number (`num`), check whether the original `rawInput` is truthy (`rawBool`), and check whether the converted `num` is truthy (`numBool`). Store `"num=<num>,rawBool=<rawBool>,numBool=<numBool>"` in `summary`.',
     providedCode: `let rawInput = ...;`,
     expectedText:
       "Compute `Number(rawInput)`, `Boolean(rawInput)`, and `Boolean(Number(rawInput))` and format them in `summary`.",
@@ -150,17 +140,11 @@ console.log(report);`,
       { input: 'rawInput = ""', output: '"num=0,rawBool=false,numBool=false"' }
     ],
     starterCode: `"use strict";
+// Given: rawInput
 
-// Provided in scope: rawInput
-let num = Number(rawInput);
-let rawBool;
-let numBool;
-
-let summary = \`num=\${num},rawBool=\${rawBool},numBool=\${numBool}\`;
-console.log(summary);
 `,
-    hint1: "Call Boolean(rawInput) for rawBool, and Boolean(num) for numBool.",
-    hint2: "let rawBool = Boolean(rawInput);\nlet numBool = Boolean(num);",
+    hint1: 'Use `Number(...)` for numeric conversion and `Boolean(...)` for boolean conversion. Remember: non-empty string `"0"` is truthy, while number `0` is falsy.',
+    hint2: "let num = Number(rawInput);\nlet rawBool = Boolean(rawInput);\nlet numBool = Boolean(num);\nlet summary = `num=${num},rawBool=${rawBool},numBool=${numBool}`;",
     solution: `"use strict";
 
 let num = Number(rawInput);
@@ -184,7 +168,7 @@ console.log(summary);`,
     difficulty: "Medium",
     title: "Bill & Tip Split Calculator",
     description:
-      'You are given `billText` and `tipPercentText` as strings, plus `people` as a number. Convert the strings to numbers first, then compute `perPerson = (bill + bill * tipPercent / 100) / people` as a number.',
+      "Given `billText` (string), `tipPercentText` (string), and `people` (number), add the percentage tip to the bill and divide evenly among everyone. Store the final numeric share in `perPerson`.",
     providedCode: `let billText = ...;\nlet tipPercentText = ...;\nlet people = ...;`,
     expectedText:
       "`let perPerson` should equal `(bill + bill * tipPercent / 100) / people` as a number.",
@@ -193,16 +177,10 @@ console.log(summary);`,
       { input: 'billText = "200", tipPercentText = "15", people = 2', output: "perPerson = 115" }
     ],
     starterCode: `"use strict";
+// Given: billText, tipPercentText, people
 
-// Provided in scope: billText, tipPercentText, people
-let bill;
-let tipPercent;
-let total;
-let perPerson;
-
-console.log(perPerson);
 `,
-    hint1: "Convert both billText and tipPercentText using Number(...) or unary + before doing math.",
+    hint1: "Convert both string inputs with `Number(...)` or unary `+` before adding so JS performs math instead of string concatenation.",
     hint2: "let bill = Number(billText);\nlet tipPercent = Number(tipPercentText);\nlet total = bill + (bill * tipPercent) / 100;\nlet perPerson = total / people;",
     solution: `"use strict";
 
@@ -226,7 +204,7 @@ console.log(perPerson);`,
     difficulty: "Medium",
     title: "Prefix vs Postfix Sequencer",
     description:
-      "Given `start`, update it twice in sequence: first assign `first` using **prefix** increment (`++start`), then assign `second` using **postfix** increment (`start++`). Finally compute `total = first + second + start`.",
+      "Starting from `start`, first increment it and store the new value in `first`. Next, assign `second` to the current value of `start` while incrementing `start` right after. Finally, store the sum of `first`, `second`, and the final `start` in `total`.",
     providedCode: `let start = ...;`,
     expectedText:
       "Trace prefix vs postfix carefully and store the final sum in `let total`.",
@@ -235,15 +213,10 @@ console.log(perPerson);`,
       { input: "start = 5", output: "first=6, second=6, start=7 -> total = 19" }
     ],
     starterCode: `"use strict";
+// Given: start
 
-// Provided in scope: start
-let first;
-let second;
-let total;
-
-console.log(first, second, start, total);
 `,
-    hint1: "Prefix (++start) increments first and returns the NEW value. Postfix (start++) returns the OLD value, then increments.",
+    hint1: "Prefix (`++start`) increments first and returns the NEW value. Postfix (`start++`) returns the OLD value, then increments.",
     hint2: "let first = ++start;\nlet second = start++;\nlet total = first + second + start;",
     solution: `"use strict";
 
@@ -264,9 +237,9 @@ console.log(first, second, start, total);`,
     chapter: "2.8",
     category: "operators",
     difficulty: "Medium",
-    title: "Digit Extractor with % and **",
+    title: "Digit Extractor",
     description:
-      "Without using strings or `Math`, extract the last digit of a positive integer `num`, square that last digit, and find the remaining prefix digits. Store `\"prefix=<prefix>,lastSq=<lastSq>\"` in `result`.",
+      'Using only math operators (no strings), extract the last digit of positive integer `num`, square that last digit, and find the remaining leading digits. Store `"prefix=<prefix>,lastSq=<lastSq>"` in `result`.',
     providedCode: `let num = ...;`,
     expectedText:
       "Use `%` to get the last digit, subtract it and divide by `10` for `prefix`, and use `**` to square the last digit.",
@@ -275,17 +248,11 @@ console.log(first, second, start, total);`,
       { input: "num = 89", output: '"prefix=8,lastSq=81"' }
     ],
     starterCode: `"use strict";
+// Given: num
 
-// Provided in scope: num
-let lastDigit = num % 10;
-let prefix;
-let lastSq;
-
-let result = \`prefix=\${prefix},lastSq=\${lastSq}\`;
-console.log(result);
 `,
-    hint1: "If num = 472 and lastDigit = 2, then (num - lastDigit) / 10 gives 47!",
-    hint2: "let prefix = (num - lastDigit) / 10;\nlet lastSq = lastDigit ** 2;",
+    hint1: "The remainder operator (`%`) with `10` gives the last digit. Subtract it from `num` and divide by `10` for `prefix`, then square with `**`.",
+    hint2: "let lastDigit = num % 10;\nlet prefix = (num - lastDigit) / 10;\nlet lastSq = lastDigit ** 2;\nlet result = `prefix=${prefix},lastSq=${lastSq}`;",
     solution: `"use strict";
 
 let lastDigit = num % 10;
@@ -308,7 +275,7 @@ console.log(result);`,
     difficulty: "Tricky",
     title: "Compound Balance Ledger",
     description:
-      "Start with `balance`. Using modify-in-place operators (`+=`, `-=`, `*=`), apply in exact order: 1) add `deposit`, 2) subtract `fee`, 3) multiply by `multiplier`. Then if `balance > 100`, subtract `5` tax (using `if` or `? :`).",
+      "Update `balance` in exact order: add `deposit`, subtract `fee`, then multiply by `multiplier`. Finally, if the resulting `balance` is strictly above `100`, deduct a tax of `5`.",
     providedCode: `let balance = ...;\nlet deposit = ...;\nlet fee = ...;\nlet multiplier = ...;`,
     expectedText:
       "Update `balance` in place and make sure the final value is stored back in `balance`.",
@@ -317,14 +284,10 @@ console.log(result);`,
       { input: "balance = 20, deposit = 30, fee = 10, multiplier = 2", output: "balance = 80" }
     ],
     starterCode: `"use strict";
+// Given: balance, deposit, fee, multiplier
 
-// Provided in scope: balance, deposit, fee, multiplier
-// Apply +=, -=, *= in order, then check tax if balance > 100
-
-
-console.log(balance);
 `,
-    hint1: "Perform balance += deposit; then balance -= fee; then balance *= multiplier; before checking the > 100 tax.",
+    hint1: "Use modify-in-place operators (`+=`, `-=`, `*=`) in order, then check `if (balance > 100)`.",
     hint2: "balance += deposit;\nbalance -= fee;\nbalance *= multiplier;\nif (balance > 100) balance -= 5;",
     solution: `"use strict";
 
@@ -350,7 +313,7 @@ console.log(balance);`,
     difficulty: "Medium",
     title: "Strict vs Loose Equality Auditor",
     description:
-      "Compare `a` and `b` in three ways and build the string `\"loose=<bool>,strict=<bool>,sameType=<bool>\"` stored in `report`. Great practice for `==` vs `===`!",
+      'Compare `a` and `b` in three ways: loose equality, strict equality, and whether both have the same data type. Store `"loose=<bool>,strict=<bool>,sameType=<bool>"` in `report`.',
     providedCode: `let a = ...;\nlet b = ...;`,
     expectedText:
       "Compute `a == b`, `a === b`, and `typeof a === typeof b` and format `report`.",
@@ -360,17 +323,11 @@ console.log(balance);`,
       { input: 'a = "5", b = "5"', output: '"loose=true,strict=true,sameType=true"' }
     ],
     starterCode: `"use strict";
+// Given: a, b
 
-// Provided in scope: a, b
-let loose;
-let strict;
-let sameType;
-
-let report = \`loose=\${loose},strict=\${strict},sameType=\${sameType}\`;
-console.log(report);
 `,
-    hint1: "Use == for loose, === for strict, and compare typeof a === typeof b for sameType.",
-    hint2: "let loose = a == b;\nlet strict = a === b;\nlet sameType = typeof a === typeof b;",
+    hint1: "Use `==` for loose equality, `===` for strict equality, and compare `typeof a` with `typeof b` using `===`.",
+    hint2: "let loose = a == b;\nlet strict = a === b;\nlet sameType = typeof a === typeof b;\nlet report = `loose=${loose},strict=${strict},sameType=${sameType}`;",
     solution: `"use strict";
 
 let loose = a == b;
@@ -394,7 +351,7 @@ console.log(report);`,
     difficulty: "Tricky",
     title: "Numeric String Comparator Trap",
     description:
-      'In JS, `"2" > "12"` is `true` because strings compare character-by-character! Convert both `left` and `right` using `Number()`, then set `verdict` to `"left"`, `"right"`, or `"equal"` depending on which numeric value is larger.',
+      'Compare the numeric values of `left` and `right` (either may be given as a string like `"12"`). Set `verdict` to `"left"` if `left` is larger, `"right"` if `right` is larger, or `"equal"` if they match.',
     providedCode: `let left = ...;\nlet right = ...;`,
     expectedText:
       'Convert `left` and `right` to numbers first, then assign `let verdict` to `"left"`, `"right"`, or `"equal"`.',
@@ -404,18 +361,11 @@ console.log(report);`,
       { input: 'left = "05", right = 5', output: 'verdict = "equal"' }
     ],
     starterCode: `"use strict";
+// Given: left, right
 
-// Provided in scope: left, right
-let numLeft = Number(left);
-let numRight = Number(right);
-let verdict;
-
-// Write if / else if / else here:
-
-console.log(verdict);
 `,
-    hint1: "Compare numLeft > numRight, else if numRight > numLeft, else equal.",
-    hint2: 'if (numLeft > numRight) {\n  verdict = "left";\n} else if (numRight > numLeft) {\n  verdict = "right";\n} else {\n  verdict = "equal";\n}',
+    hint1: 'Strings compare dictionary-style (`"2" > "12"` is true!), so convert both with `Number(...)` before comparing with `if / else if / else`.',
+    hint2: 'let numLeft = Number(left);\nlet numRight = Number(right);\nlet verdict;\nif (numLeft > numRight) {\n  verdict = "left";\n} else if (numRight > numLeft) {\n  verdict = "right";\n} else {\n  verdict = "equal";\n}',
     solution: `"use strict";
 
 let numLeft = Number(left);
@@ -444,9 +394,9 @@ console.log(verdict);`,
     chapter: "2.10",
     category: "conditionals",
     difficulty: "Medium",
-    title: "Ticket Tier Pricing (if / else if)",
+    title: "Ticket Tier Pricing",
     description:
-      "Calculate `ticketPrice` based on `age` using `if / else if / else` (remember: because conditions run top-to-bottom, you don't need `&&`!):\n- Under 5: `0`\n- 5 to 17: `120`\n- 18 to 59: `250`\n- 60 or older: `150`",
+      "Determine `ticketPrice` from `age`: under 5 is free (`0`), ages 5 through 17 cost `120`, ages 18 through 59 cost `250`, and 60 or older costs `150`.",
     providedCode: `let age = ...;`,
     expectedText: "Assign the numeric price to `let ticketPrice`.",
     examples: [
@@ -456,16 +406,11 @@ console.log(verdict);`,
       { input: "age = 60", output: "ticketPrice = 150" }
     ],
     starterCode: `"use strict";
+// Given: age
 
-// Provided in scope: age
-let ticketPrice;
-
-// Write your if / else if / else ladder:
-
-console.log(ticketPrice);
 `,
-    hint1: "Check age < 5 first, then else if (age < 18), then else if (age < 60), then else.",
-    hint2: "if (age < 5) {\n  ticketPrice = 0;\n} else if (age < 18) {\n  ticketPrice = 120;\n} else if (age < 60) {\n  ticketPrice = 250;\n} else {\n  ticketPrice = 150;\n}",
+    hint1: "Chain `if / else if / else` from the lowest threshold (`age < 5`) upward so each branch covers a clean range.",
+    hint2: "let ticketPrice;\nif (age < 5) {\n  ticketPrice = 0;\n} else if (age < 18) {\n  ticketPrice = 120;\n} else if (age < 60) {\n  ticketPrice = 250;\n} else {\n  ticketPrice = 150;\n}",
     solution: `"use strict";
 
 let ticketPrice;
@@ -494,9 +439,9 @@ console.log(ticketPrice);`,
     chapter: "2.10",
     category: "conditionals",
     difficulty: "Medium",
-    title: "Chained Ternary Grader (? :)",
+    title: "Tiered Score Grader",
     description:
-      'Practice chained conditional `? :` syntax! Given `score`, set `grade` using ternary operators:\n- `score >= 90` -> `"S"`\n- `score >= 75` -> `"A"`\n- `score >= 50` -> `"B"`\n- otherwise -> `"Fail"`',
+      'Set `grade` based on `score`: 90 or above gets `"S"`, 75 or above gets `"A"`, 50 or above gets `"B"`, and anything below 50 gets `"Fail"`.',
     providedCode: `let score = ...;`,
     expectedText: "Assign `let grade` using chained `? :` expressions.",
     examples: [
@@ -505,15 +450,10 @@ console.log(ticketPrice);`,
       { input: "score = 49", output: 'grade = "Fail"' }
     ],
     starterCode: `"use strict";
+// Given: score
 
-// Provided in scope: score
-let grade =
-  score >= 90 ? "S" :
-  "";
-
-console.log(grade);
 `,
-    hint1: "Chain another condition after each colon `:` -> cond1 ? val1 : cond2 ? val2 : cond3 ? val3 : fallback;",
+    hint1: "Try chaining ternary (`? :`) conditions from highest score to lowest, or use `if / else if / else`.",
     hint2: 'let grade =\n  score >= 90 ? "S" :\n  score >= 75 ? "A" :\n  score >= 50 ? "B" :\n  "Fail";',
     solution: `"use strict";
 
@@ -539,7 +479,7 @@ console.log(grade);`,
     difficulty: "Medium",
     title: "Sign & Parity Classifier",
     description:
-      'Given an integer `n`, determine two things:\n1. `sign`: `"positive"`, `"negative"`, or `"zero"`\n2. `parity`: `"even"` or `"odd"` (hint: `n % 2 === 0` works for both positive and negative numbers in JS!)\nStore `\"<sign>:<parity>\"` in `classification`.',
+      'Classify integer `n` by sign (`"positive"`, `"negative"`, or `"zero"`) and parity (`"even"` or `"odd"`), then store `"<sign>:<parity>"` in `classification`.',
     providedCode: `let n = ...;`,
     expectedText:
       'Set `let classification` to `"positive:even"`, `"negative:odd"`, `"zero:even"`, etc.',
@@ -549,16 +489,11 @@ console.log(grade);`,
       { input: "n = 0", output: '"zero:even"' }
     ],
     starterCode: `"use strict";
+// Given: n
 
-// Provided in scope: n
-let sign;
-let parity;
-
-let classification = \`\${sign}:\${parity}\`;
-console.log(classification);
 `,
-    hint1: "Use `if / else if / else` for `sign` (`n > 0`, `n < 0`, else `zero`), and a ternary `n % 2 === 0 ? 'even' : 'odd'` for `parity`.",
-    hint2: 'if (n > 0) sign = "positive";\nelse if (n < 0) sign = "negative";\nelse sign = "zero";\n\nlet parity = (n % 2 === 0) ? "even" : "odd";',
+    hint1: "Check `n > 0`, `n < 0`, and `else` for sign. For parity, check whether the remainder when divided by `2` (`n % 2`) is `0`.",
+    hint2: 'let sign = n > 0 ? "positive" : n < 0 ? "negative" : "zero";\nlet parity = (n % 2 === 0) ? "even" : "odd";\nlet classification = `${sign}:${parity}`;',
     solution: `"use strict";
 
 let sign;
@@ -589,7 +524,7 @@ console.log(classification);`,
     difficulty: "Medium",
     title: "Truthy vs Falsy Gatekeeper",
     description:
-      'In JavaScript, only 6 values are falsy (`false`, `0`, `""`, `null`, `undefined`, `NaN` — plus `0n` / `-0`). Given `raw`, convert it with `Boolean(raw)` and set `status` to `"ALLOWED"` if truthy or `"BLOCKED"` if falsy.',
+      'Check whether `raw` is truthy or falsy in JavaScript, and set `status` to `"ALLOWED"` when truthy or `"BLOCKED"` when falsy.',
     providedCode: `let raw = ...;`,
     expectedText:
       'Assign `let status` to `"ALLOWED"` or `"BLOCKED"`. Remember `"0"` and `" "` are truthy!',
@@ -599,13 +534,10 @@ console.log(classification);`,
       { input: 'raw = ""', output: 'status = "BLOCKED"' }
     ],
     starterCode: `"use strict";
+// Given: raw
 
-// Provided in scope: raw
-let status;
-
-console.log(status);
 `,
-    hint1: "You can pass `raw` directly to `if (raw)` or use `Boolean(raw) ? 'ALLOWED' : 'BLOCKED'`.",
+    hint1: 'Only 6 values are falsy (`false`, `0`, `""`, `null`, `undefined`, `NaN` — plus `0n` / `-0`). Pass `raw` to `Boolean(raw)` or an `if` / ternary.',
     hint2: 'let status = Boolean(raw) ? "ALLOWED" : "BLOCKED";',
     solution: `"use strict";
 
@@ -626,9 +558,9 @@ console.log(status);`,
     chapter: "2.8 / 2.10",
     category: "conditionals",
     difficulty: "Tricky",
-    title: "Leap Year (Nested if, No &&/||)",
+    title: "Leap Year Checker",
     description:
-      "Since Logical Operators (`&&`, `||`) are in Chapter 2.11, solve Leap Year using **nested `if / else`** and `%`!\nRules:\n- Divisible by `400` -> `true`\n- Else divisible by `100` -> `false`\n- Else divisible by `4` -> `true`\n- Otherwise -> `false`",
+      "Determine whether `year` is a leap year and store boolean `true` or `false` in `isLeap`. A year is a leap year if divisible by 400, or divisible by 4 unless it is divisible by 100.",
     providedCode: `let year = ...;`,
     expectedText: "Set `let isLeap` to boolean `true` or `false`.",
     examples: [
@@ -638,16 +570,11 @@ console.log(status);`,
       { input: "year = 2023", output: "isLeap = false" }
     ],
     starterCode: `"use strict";
+// Given: year
 
-// Provided in scope: year
-let isLeap = false;
-
-// Check divisibility with % and if / else if / else:
-
-console.log(isLeap);
 `,
-    hint1: "Check the most specific rule first: `year % 400 === 0`, then `year % 100 === 0`, then `year % 4 === 0`!",
-    hint2: "if (year % 400 === 0) {\n  isLeap = true;\n} else if (year % 100 === 0) {\n  isLeap = false;\n} else if (year % 4 === 0) {\n  isLeap = true;\n} else {\n  isLeap = false;\n}",
+    hint1: "Check divisibility with `%` in order: `year % 400 === 0` (true), then `year % 100 === 0` (false), then `year % 4 === 0` (true), else false.",
+    hint2: "let isLeap;\nif (year % 400 === 0) {\n  isLeap = true;\n} else if (year % 100 === 0) {\n  isLeap = false;\n} else if (year % 4 === 0) {\n  isLeap = true;\n} else {\n  isLeap = false;\n}",
     solution: `"use strict";
 
 let isLeap;
@@ -677,7 +604,7 @@ console.log(isLeap);`,
     difficulty: "Tricky",
     title: "MM:SS Clock Formatter",
     description:
-      'Convert `totalSeconds` (e.g. `125` or `9`) into `"MM:SS"` format stored in `formatted` without using string methods. Pad single digits `< 10` with `"0"` using `? :`!',
+      'Convert `totalSeconds` into a two-digit `"MM:SS"` string stored in `formatted` without using string padding methods.',
     providedCode: `let totalSeconds = ...;`,
     expectedText:
       'Set `let formatted` to `"02:05"` for `125`, `"00:09"` for `9`, etc.',
@@ -687,19 +614,11 @@ console.log(isLeap);`,
       { input: "totalSeconds = 600", output: 'formatted = "10:00"' }
     ],
     starterCode: `"use strict";
+// Given: totalSeconds
 
-// Provided in scope: totalSeconds
-let seconds = totalSeconds % 60;
-let minutes = (totalSeconds - seconds) / 60;
-
-let minText;
-let secText;
-let formatted;
-
-console.log(formatted);
 `,
-    hint1: 'If `minutes < 10`, prepend `"0" + minutes`, otherwise convert with `String(minutes)`. Same for `seconds`.',
-    hint2: 'let minText = minutes < 10 ? "0" + minutes : String(minutes);\nlet secText = seconds < 10 ? "0" + seconds : String(seconds);\nlet formatted = `${minText}:${secText}`;',
+    hint1: 'Use `% 60` for `seconds` and `(totalSeconds - seconds) / 60` for `minutes`. If a value is `< 10`, prepend `"0"`, otherwise convert with `String(...)`.',
+    hint2: 'let seconds = totalSeconds % 60;\nlet minutes = (totalSeconds - seconds) / 60;\nlet minText = minutes < 10 ? "0" + minutes : String(minutes);\nlet secText = seconds < 10 ? "0" + seconds : String(seconds);\nlet formatted = `${minText}:${secText}`;',
     solution: `"use strict";
 
 let seconds = totalSeconds % 60;
@@ -725,7 +644,7 @@ console.log(formatted);`,
     difficulty: "Medium",
     title: "Prompt & Confirm Auth Flow",
     description:
-      'Practice Chapter 2.6 browser interaction! Call `let name = prompt("Enter username:");`. If `name === null`, set `message = "Cancelled"`. Else if `name === ""`, set `message = "Empty name"`. Otherwise ask `let ok = confirm("Continue?");` and set `message` to `"Welcome, <name>!"` if `ok` is `true`, or `"Aborted"` if `false`.',
+      'Ask the user for their username via a prompt dialog (`"Enter username:"`). If cancelled, set `message` to `"Cancelled"`; if submitted empty, set it to `"Empty name"`; otherwise ask for confirmation (`"Continue?"`) and set `message` to `"Welcome, <name>!"` if confirmed or `"Aborted"` if declined.',
     providedCode: `// Simulated prompt() and confirm() are provided in tests!`,
     expectedText:
       "Handle `null` (Cancel), `\"\"` (empty string), and `confirm()` boolean properly in `let message`.",
@@ -737,15 +656,9 @@ console.log(formatted);`,
     ],
     starterCode: `"use strict";
 
-let name = prompt("Enter username:");
-let message;
-
-// Handle null, "", and confirm() here:
-
-console.log(message);
 `,
-    hint1: "Check `name === null` first, then `else if (name === '')`, then inside `else` call `confirm(...)`.",
-    hint2: 'if (name === null) {\n  message = "Cancelled";\n} else if (name === "") {\n  message = "Empty name";\n} else {\n  let ok = confirm("Continue?");\n  message = ok ? `Welcome, ${name}!` : "Aborted";\n}',
+    hint1: "`prompt(...)` returns `null` when cancelled and `\"\"` when empty. Check `name === null` first, then `name === ''`, then call `confirm(...)`.",
+    hint2: 'let name = prompt("Enter username:");\nlet message;\nif (name === null) {\n  message = "Cancelled";\n} else if (name === "") {\n  message = "Empty name";\n} else {\n  let ok = confirm("Continue?");\n  message = ok ? `Welcome, ${name}!` : "Aborted";\n}',
     solution: `"use strict";
 
 let name = prompt("Enter username:");
@@ -774,9 +687,9 @@ console.log(message);`,
     chapter: "2.2 – 2.10",
     category: "interaction",
     difficulty: "Tricky",
-    title: "Bug Hunt: Fix 3 Classic JS Traps",
+    title: "Strict Member Checkout",
     description:
-      'Fix 3 bugs in the starter code using the given `basePrice` (string), `extraFee` (number), and `isMember` (boolean): declare `subtotal` properly for `"use strict"`, convert `basePrice` with `Number()` before adding `extraFee`, and fix the `if` condition so `15` is subtracted only when `isMember === true` (stored in `finalPrice`).',
+      "Given `basePrice` (a numeric string), `extraFee` (a number), and `isMember` (a boolean), compute the numeric total by adding the price and fee, then subtract a `15` discount only when `isMember` is strictly true. Store the result in `finalPrice`.",
     providedCode: `let basePrice = ...; // string like "100"\nlet extraFee = ...;  // number like 20\nlet isMember = ...;  // boolean`,
     expectedText:
       "`finalPrice` should equal `Number(basePrice) + extraFee`, minus `15` if `isMember === true`.",
@@ -785,21 +698,11 @@ console.log(message);`,
       { input: 'basePrice = "80", extraFee = 10, isMember = false', output: "finalPrice = 90" }
     ],
     starterCode: `"use strict";
+// Given: basePrice, extraFee, isMember
 
-// Provided in scope: basePrice, extraFee, isMember
-// Fix the 3 bugs below:
-subtotal = basePrice + extraFee;
-
-let discount = 0;
-if (isMember = true) {
-  discount = 15;
-}
-
-let finalPrice = subtotal - discount;
-console.log(finalPrice);
 `,
-    hint1: "1) Add `let` before `subtotal`. 2) Convert `basePrice` with `Number(basePrice)`. 3) Use `===` instead of `=` in `if (isMember === true)`!",
-    hint2: "let subtotal = Number(basePrice) + extraFee;\nlet discount = 0;\nif (isMember === true) {\n  discount = 15;\n}",
+    hint1: "Declare every variable with `let`/`const` for strict mode, convert `basePrice` with `Number(...)` before adding, and compare `isMember === true` (not `=`).",
+    hint2: "let subtotal = Number(basePrice) + extraFee;\nlet discount = isMember === true ? 15 : 0;\nlet finalPrice = subtotal - discount;",
     solution: `"use strict";
 
 let subtotal = Number(basePrice) + extraFee;
@@ -824,9 +727,9 @@ console.log(finalPrice);`,
     chapter: "2.11",
     category: "logical",
     difficulty: "Medium",
-    title: "OR (||) Default Fallback Chain",
+    title: "Default Theme Selector",
     description:
-      'Use the logical OR (`||`) operator to pick the first truthy theme from `customTheme`, `savedTheme`, and `systemTheme`, falling back to `"light"` if all three are falsy (e.g. `""` or `null`). Store the result in `activeTheme`.',
+      'Pick the first truthy theme among `customTheme`, `savedTheme`, and `systemTheme`, falling back to `"light"` if all three are empty or unset. Store the chosen theme in `activeTheme`.',
     providedCode: `let customTheme = ...;\nlet savedTheme = ...;\nlet systemTheme = ...;`,
     expectedText:
       'Assign `let activeTheme` using `||` chaining (`customTheme || savedTheme || systemTheme || "light"`).',
@@ -835,13 +738,10 @@ console.log(finalPrice);`,
       { input: 'customTheme = null, savedTheme = "", systemTheme = undefined', output: 'activeTheme = "light"' }
     ],
     starterCode: `"use strict";
+// Given: customTheme, savedTheme, systemTheme
 
-// Provided in scope: customTheme, savedTheme, systemTheme
-let activeTheme;
-
-console.log(activeTheme);
 `,
-    hint1: "In JS, `a || b || c` evaluates left to right and returns the FIRST truthy value—not just a boolean!",
+    hint1: "Chaining values with logical OR (`||`) evaluates left to right and returns the FIRST truthy value.",
     hint2: 'let activeTheme = customTheme || savedTheme || systemTheme || "light";',
     solution: `"use strict";
 
@@ -860,9 +760,9 @@ console.log(activeTheme);`,
     chapter: "2.11",
     category: "logical",
     difficulty: "Medium",
-    title: "Access Gate with &&, ||, and !",
+    title: "Role & Status Access Gate",
     description:
-      'Grant dashboard access (`canEnter = true`) only when: (`role === "admin"` OR `role === "editor"`) AND `isVerified` is truthy AND the account is NOT suspended (`!isSuspended`).',
+      'Set `canEnter` to boolean `true` only when `role` is `"admin"` or `"editor"`, `isVerified` is truthy, and `isSuspended` is falsy.',
     providedCode: `let role = ...;\nlet isVerified = ...;\nlet isSuspended = ...;`,
     expectedText:
       "Compute a boolean `let canEnter` (`true` or `false`) using `||`, `&&`, and `!`.",
@@ -872,13 +772,10 @@ console.log(activeTheme);`,
       { input: 'role = "guest", isVerified = true, isSuspended = false', output: "canEnter = false" }
     ],
     starterCode: `"use strict";
+// Given: role, isVerified, isSuspended
 
-// Provided in scope: role, isVerified, isSuspended
-let canEnter = false;
-
-console.log(canEnter);
 `,
-    hint1: "Wrap `(role === 'admin' || role === 'editor')` in parentheses because `&&` has higher precedence than `||`!",
+    hint1: "Combine `||`, `&&`, and `!`. Wrap the role check in parentheses because `&&` has higher precedence than `||`.",
     hint2: 'let canEnter = (role === "admin" || role === "editor") && Boolean(isVerified) && !isSuspended;',
     solution: `"use strict";
 
@@ -900,7 +797,7 @@ console.log(canEnter);`,
     difficulty: "Tricky",
     title: "Precedence & Short-Circuit Value",
     description:
-      "Remember: `&&` runs BEFORE `||`, and both return the original operand value (not always a boolean), while `!!` converts any value to a strict boolean.\nGiven `a`, `b`, `c`: compute `let raw = a || b && c;` and `let boolVal = !!raw;`, then store `` `${raw}:${typeof raw}:${boolVal}` `` in `summary`.",
+      'Evaluate `a` OR (`b` AND `c`) using logical operators (preserving the short-circuit value), store that raw result in `raw`, store its strict boolean equivalent in `boolVal`, and store `"<raw>:<type>:<boolVal>"` in `summary`.',
     providedCode: `let a = ...;\nlet b = ...;\nlet c = ...;`,
     expectedText:
       "Trace `a || b && c` carefully (`&&` binds tighter than `||`) and store the formatted string in `summary`.",
@@ -910,16 +807,11 @@ console.log(canEnter);`,
       { input: "a = 0, b = null, c = 5", output: '"null:object:false"' }
     ],
     starterCode: `"use strict";
+// Given: a, b, c
 
-// Provided in scope: a, b, c
-let raw;
-let boolVal;
-
-let summary = \`\${raw}:\${typeof raw}:\${boolVal}\`;
-console.log(summary);
 `,
-    hint1: "`a || b && c` is evaluated as `a || (b && c)`. Use `!!raw` to convert `raw` into a boolean.",
-    hint2: "let raw = a || b && c;\nlet boolVal = !!raw;",
+    hint1: "`&&` runs before `||`, so `a || b && c` evaluates as `a || (b && c)`. Use `!!raw` or `Boolean(raw)` for `boolVal`, and `typeof raw` for the type.",
+    hint2: "let raw = a || b && c;\nlet boolVal = !!raw;\nlet summary = `${raw}:${typeof raw}:${boolVal}`;",
     solution: `"use strict";
 
 let raw = a || b && c;
@@ -942,7 +834,7 @@ console.log(summary);`,
     difficulty: "Medium",
     title: "Check Outside Range (Two Ways)",
     description:
-      "Classic javascript.info 2.11 task! Check whether `age` is **outside** the range `14` to `90` inclusively (meaning `< 14` or `> 90`).\nCompute `withNot = !(age >= 14 && age <= 90)` and `withOr = age < 14 || age > 90`, then store `` `${withNot}:${withOr}` `` in `result`.",
+      'Check whether `age` falls strictly outside the inclusive range 14 to 90 in two boolean variables: `withNot` (by negating the inside-range check) and `withOr` (by checking the two outer bounds directly). Store `"<withNot>:<withOr>"` in `result`.',
     providedCode: `let age = ...;`,
     expectedText:
       "Both `withNot` and `withOr` must agree for every boundary (`13`, `14`, `90`, `91`).",
@@ -952,16 +844,11 @@ console.log(summary);`,
       { input: "age = 91", output: 'result = "true:true"' }
     ],
     starterCode: `"use strict";
+// Given: age
 
-// Provided in scope: age
-let withNot;
-let withOr;
-
-let result = \`\${withNot}:\${withOr}\`;
-console.log(result);
 `,
-    hint1: "Inclusive 14..90 is `age >= 14 && age <= 90`. Put `!(...)` around it for the first check.",
-    hint2: "let withNot = !(age >= 14 && age <= 90);\nlet withOr = age < 14 || age > 90;",
+    hint1: "Inside range is `age >= 14 && age <= 90`. Put `!(...)` around it for `withNot`, and use `age < 14 || age > 90` for `withOr`.",
+    hint2: "let withNot = !(age >= 14 && age <= 90);\nlet withOr = age < 14 || age > 90;\nlet result = `${withNot}:${withOr}`;",
     solution: `"use strict";
 
 let withNot = !(age >= 14 && age <= 90);
@@ -988,7 +875,7 @@ console.log(result);`,
     difficulty: "Medium",
     title: "From Scratch: Checkout Receipt",
     description:
-      'Start from a blank file! Declare `let price = 250;`, `let isMember = true;`, `let hasCoupon = false;`, and `const DISCOUNT_RATE = 0.15;`. Apply the 15% discount when `isMember || hasCoupon`, log `"VIP Bonus: Free Express Shipping"` if `price >= 200 && isMember` (else `"Standard Shipping"`), then log `` `Total: $${finalPrice}` `` using backticks.',
+      'Start from a blank file and declare `price` (`250`), `isMember` (`true`), `hasCoupon` (`false`), and constant `DISCOUNT_RATE` (`0.15`). Apply a 15% discount if the user is a member or has a coupon, log `"VIP Bonus: Free Express Shipping"` when price is at least 200 and the user is a member (otherwise `"Standard Shipping"`), then log `"Total: $<finalPrice>"`.',
     providedCode: "// ZERO injected variables!\n// Declare `price`, `isMember`, `hasCoupon`, and `const DISCOUNT_RATE = 0.15` yourself.",
     expectedText:
       '1) If `isMember || hasCoupon`, apply the 15% discount to compute `finalPrice`; otherwise keep `price`.\n2) Log `"VIP Bonus: Free Express Shipping"` if `price >= 200 && isMember`, else log `"Standard Shipping"`.\n3) Log `` `Total: $${finalPrice}` `` using backticks.',
@@ -1049,7 +936,7 @@ console.log(\`Total: $\${finalPrice}\`);`,
     difficulty: "Medium",
     title: "From Scratch: Signup Gatekeeper",
     description:
-      'Start from a blank file! Declare `let username = "Arnav";`, `let rawAge = "19";`, `let agreedToTerms = true;`, and `const age = Number(rawAge);`. Log `"Please accept the terms"` if `!agreedToTerms`, else `` `Account created for ${username} (age ${age})` `` if `username !== "" && username !== null && age >= 13`, else `"Invalid signup details"`.',
+      'Start from a blank file and declare `username` (`"Arnav"`), `rawAge` (`"19"`), and `agreedToTerms` (`true`), plus a numeric constant `age`. Log `"Please accept the terms"` if terms were not agreed to, else `"Account created for <username> (age <age>)"` if `username` is non-empty and not null and `age` is at least 13, else `"Invalid signup details"`.',
     providedCode: "// ZERO injected variables!\n// Declare `username`, `rawAge`, `agreedToTerms`, and `const age = Number(rawAge)` yourself.",
     expectedText:
       'Log:\n- `"Please accept the terms"` if `!agreedToTerms`\n- Else if `username !== "" && username !== null && age >= 13`, log `` `Account created for ${username} (age ${age})` ``\n- Else log `"Invalid signup details"`',
@@ -1101,7 +988,7 @@ if (!agreedToTerms) {
     difficulty: "Medium",
     title: "From Scratch: Smart Thermostat",
     description:
-      'Start from a blank file! Declare `let temp = 31;`, `let isWindowOpen = false;`, and `const MAX_TEMP = 28;`. Log `"AC ON: Cooling room"` if `temp > MAX_TEMP && !isWindowOpen`, `"Close the window first!"` if `temp > MAX_TEMP && isWindowOpen`, `"Heater ON"` if `temp < 16 && !isWindowOpen`, or `"Standby"` otherwise.',
+      'Start from a blank file and declare `temp` (`31`), `isWindowOpen` (`false`), and constant `MAX_TEMP` (`28`). Log `"AC ON: Cooling room"` if temp is above max and the window is closed, `"Close the window first!"` if temp is above max and the window is open, `"Heater ON"` if temp is below 16 and the window is closed, or `"Standby"` otherwise.',
     providedCode: "// ZERO injected variables!\n// Declare `temp`, `isWindowOpen`, and `const MAX_TEMP = 28` yourself.",
     expectedText:
       'Log:\n- `"AC ON: Cooling room"` if `temp > MAX_TEMP && !isWindowOpen`\n- `"Close the window first!"` if `temp > MAX_TEMP && isWindowOpen`\n- `"Heater ON"` if `temp < 16 && !isWindowOpen`\n- `"Standby"` otherwise.',
@@ -1152,7 +1039,7 @@ if (temp > MAX_TEMP && !isWindowOpen) {
     difficulty: "Tricky",
     title: "From Scratch: Movie Entry Checker",
     description:
-      'Start from a blank file! Declare `let age = 15;`, `let withAdult = true;`, and `let ticketInput = "1";`. Convert `ticketInput` with `Boolean(Number(ticketInput))` into `hasTicket`. Log `"No valid ticket"` if `!hasTicket`, else `"Entry granted"` if `age >= 18 || (age >= 13 && withAdult)`, else `"Entry denied"`.',
+      'Start from a blank file and declare `age` (`15`), `withAdult` (`true`), and `ticketInput` (`"1"`). Convert `ticketInput` into a boolean so `"0"` counts as false and `"1"` counts as true. Log `"No valid ticket"` without a ticket, else `"Entry granted"` for ages 18+ or ages 13+ with an adult, else `"Entry denied"`.',
     providedCode: "// ZERO injected variables!\n// Declare `age`, `withAdult`, `ticketInput` yourself.",
     expectedText:
       'Log:\n- `"No valid ticket"` if `!hasTicket`\n- Else if `age >= 18 || (age >= 13 && withAdult)`, log `"Entry granted"`\n- Else log `"Entry denied"`',
@@ -1203,7 +1090,7 @@ if (!hasTicket) {
     difficulty: "Warmup",
     title: "From Scratch: Profile Fallback Banner",
     description:
-      'Start from a blank file! Declare `let nickname = "";`, `let fullName = "Arnav";`, and `let role = "";`. Using `||`, set `const displayName` (falling back through `nickname`, `fullName`, `"Anonymous"`) and `const displayRole` (falling back to `"Learner"`), then log `` `${displayName} — ${displayRole}` ``.',
+      'Start from a blank file and declare `nickname` (`""`), `fullName` (`"Arnav"`), and `role` (`""`). Pick constant `displayName` as the first truthy name (falling back to `"Anonymous"`), pick constant `displayRole` (falling back to `"Learner"`), and log `"<displayName> — <displayRole>"`.',
     providedCode: "// ZERO injected variables!\n// Declare `nickname`, `fullName`, and `role` yourself.",
     expectedText:
       'Log `` `${displayName} — ${displayRole}` `` (using an em-dash `—` surrounded by spaces).',
@@ -1245,7 +1132,7 @@ console.log(\`\${displayName} — \${displayRole}\`);`,
     difficulty: "Tricky",
     title: "From Scratch: Password Strength Guard",
     description:
-      'Start from a blank file! Declare `let charCount = 10;`, `let hasDigit = true;`, `let hasSymbol = false;`, and `let isBanned = false;`. Log `"Rejected"` if `isBanned || charCount < 8`, else `"Strong"` if `charCount >= 12 && hasDigit && hasSymbol`, else `"Medium"` if `hasDigit || hasSymbol`, else `"Weak"`.',
+      'Start from a blank file and declare `charCount` (`10`), `hasDigit` (`true`), `hasSymbol` (`false`), and `isBanned` (`false`). Log `"Rejected"` if banned or under 8 characters, else `"Strong"` for 12+ characters with both a digit and a symbol, else `"Medium"` if it has either a digit or a symbol, else `"Weak"`.',
     providedCode: "// ZERO injected variables!\n// Declare `charCount`, `hasDigit`, `hasSymbol`, `isBanned` yourself.",
     expectedText:
       'Log:\n- `"Rejected"` if `isBanned || charCount < 8`\n- Else `"Strong"` if `charCount >= 12 && hasDigit && hasSymbol`\n- Else `"Medium"` if `hasDigit || hasSymbol`\n- Else `"Weak"`',
@@ -1296,7 +1183,7 @@ if (isBanned || charCount < 8) {
     difficulty: "Tricky",
     title: "From Scratch: Ride Surge Fare",
     description:
-      'Start from a blank file! Declare `let kmText = "8";`, `let isNight = true;`, `let isPeakHour = false;`, and `const BASE_FARE = 40;`. Convert `kmText` with `Number(kmText)` into `const km`, start `let fare = BASE_FARE + km * 12;`, apply `fare *= 1.25` when `isNight || isPeakHour`, use `? :` for `const tag = (isNight || isPeakHour) ? "Surge" : "Normal";`, and log `` `${tag} Fare: ${fare}` ``.',
+      'Start from a blank file and declare `kmText` (`"8"`), `isNight` (`true`), `isPeakHour` (`false`), and constant `BASE_FARE` (`40`). Convert `kmText` into numeric constant `km`, start fare at `BASE_FARE` plus `12` per km, increase it by 25% if it is night or peak hour, set constant `tag` to `"Surge"` or `"Normal"`, and log `"<tag> Fare: <fare>"`.',
     providedCode: "// ZERO injected variables!\n// Declare `kmText`, `isNight`, `isPeakHour`, and `const BASE_FARE = 40` yourself.",
     expectedText:
       'Log `` `${tag} Fare: ${fare}` `` (e.g. `"Surge Fare: 170"`).',
@@ -1309,10 +1196,8 @@ if (isBanned || charCount < 8) {
 `,
     requiredSyntax: [
       { pattern: /\bconst\s+BASE_FARE\b/, label: "Declare `const BASE_FARE`" },
-      { pattern: /\bNumber\(/, label: "Use `Number(...)`" },
-      { pattern: /\*=/, label: "Use compound multiply `*= `" },
+      { pattern: /\bNumber\(|\+kmText/, label: "Convert `kmText` to a number" },
       { pattern: /\|\|/, label: "Use logical OR (`||`)" },
-      { pattern: /\?[^:]+:/, label: "Use ternary (`? :`)" },
       { pattern: /`[^`]*\$\{/, label: "Use backtick template literal `` `...${...}` ``" }
     ],
     hint1: "Calculate `let fare = BASE_FARE + km * 12;`, then `if (isNight || isPeakHour) { fare *= 1.25; }`.",
