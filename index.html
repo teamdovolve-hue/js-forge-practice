@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JS Forge — JavaScript Fundamentals Practice Lab (1.1 – 2.10)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">JS</div>
+        <div>
+          <div class="brand-title">JS Forge <span class="syllabus-pill">Ch. 1.1 – 2.10</span></div>
+          <div class="brand-sub">Practice Lab matched to your javascript.info progress</div>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Practice modes">
+        <button class="mode-tab active" data-mode="challenges" role="tab" aria-selected="true">
+          <span class="tab-icon">&lt;/&gt;</span> Coding Challenges
+        </button>
+        <button class="mode-tab" data-mode="drills" role="tab" aria-selected="false">
+          <span class="tab-icon">⚡</span> Syntax Drills
+        </button>
+        <button class="mode-tab" data-mode="quizzes" role="tab" aria-selected="false">
+          <span class="tab-icon">?</span> Output Quizzes
+        </button>
+        <button class="mode-tab" data-mode="terminal" role="tab" aria-selected="false">
+          <span class="tab-icon">&gt;_</span> JS Terminal
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="progress-summary" id="progress-summary" title="Overall mastery across solved challenges, drills, and quizzes">
+          <span class="stat-pill"><strong id="stat-challenges">0/18</strong> Code</span>
+          <span class="stat-pill"><strong id="stat-drills">0/12</strong> Drills</span>
+          <span class="stat-pill"><strong id="stat-quizzes">0/24</strong> Quiz</span>
+        </div>
+        <button class="btn btn-ghost" id="btn-roadmap" type="button">Syllabus Scope</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- MODE 1: CODING CHALLENGES -->
+      <section id="view-challenges" class="view active">
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <h2>Challenges</h2>
+            <select id="challenge-filter" class="select-input" aria-label="Filter challenges by topic">
+              <option value="all">All Topics (18)</option>
+              <option value="basics">Intro, Strict & Variables</option>
+              <option value="types">Data Types & Conversions</option>
+              <option value="operators">Operators & Math</option>
+              <option value="comparisons">Comparisons</option>
+              <option value="conditionals">Conditionals (if / ?)</option>
+              <option value="interaction">Interaction & Bug Hunt</option>
+            </select>
+          </div>
+          <div class="challenge-list" id="challenge-list"></div>
+        </aside>
+
+        <div class="workspace-grid">
+          <div class="pane prompt-pane">
+            <div class="pane-header">
+              <div class="prompt-title-wrap">
+                <span class="chapter-tag" id="ch-chapter">2.10</span>
+                <span class="diff-badge" id="ch-diff">Medium</span>
+              </div>
+              <span class="solved-badge" id="ch-solved-badge" hidden>Solved</span>
+            </div>
+
+            <div class="prompt-body" id="ch-body">
+              <h1 id="ch-title">Loading...</h1>
+              <p id="ch-desc"></p>
+
+              <div class="spec-card" id="ch-inputs-card">
+                <div class="spec-label">Provided Variables in Scope</div>
+                <pre class="spec-code" id="ch-inputs"></pre>
+              </div>
+
+              <div class="spec-card">
+                <div class="spec-label">Expected Result</div>
+                <p class="spec-text" id="ch-expected"></p>
+              </div>
+
+              <div class="spec-card" id="ch-examples-card">
+                <div class="spec-label">Sample Cases</div>
+                <div id="ch-examples" class="examples-list"></div>
+              </div>
+
+              <div class="hint-section">
+                <div class="hint-controls">
+                  <button class="btn btn-secondary btn-sm" id="btn-hint-1" type="button">Hint 1: Concept</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-hint-2" type="button">Hint 2: Syntax</button>
+                  <button class="btn btn-ghost btn-sm" id="btn-solution" type="button">Show Solution</button>
+                </div>
+                <div class="hint-box" id="hint-box" hidden></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pane ide-pane">
+            <div class="editor-toolbar">
+              <div class="file-tab">
+                <span class="dot-js"></span>
+                <span>solution.js</span>
+                <span class="strict-pill">"use strict"</span>
+              </div>
+              <div class="editor-actions">
+                <button class="btn btn-ghost btn-sm" id="btn-reset-code" type="button" title="Reset to starter code">Reset</button>
+                <button class="btn btn-secondary btn-sm" id="btn-run-code" type="button" title="Run code (Ctrl + Enter)">▶ Run</button>
+                <button class="btn btn-primary btn-sm" id="btn-test-code" type="button" title="Run all test cases (Ctrl + Shift + Enter)">✓ Run Tests</button>
+              </div>
+            </div>
+
+            <div class="editor-container">
+              <div class="line-numbers" id="ch-line-numbers" aria-hidden="true">1</div>
+              <textarea
+                id="ch-editor"
+                class="code-editor"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                aria-label="JavaScript code editor"
+              ></textarea>
+            </div>
+
+            <div class="terminal-panel">
+              <div class="terminal-header">
+                <div class="terminal-tabs">
+                  <button class="term-tab active" data-term-tab="output" type="button">Terminal Output</button>
+                  <button class="term-tab" data-term-tab="tests" type="button">Test Results <span id="test-count-badge"></span></button>
+                </div>
+                <div class="terminal-meta">
+                  <span id="exec-time"></span>
+                  <button class="btn btn-ghost btn-xs" id="btn-clear-term" type="button">Clear</button>
+                </div>
+              </div>
+
+              <div class="terminal-body" id="ch-terminal-output">
+                <div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to see console output, or <strong>Run Tests</strong> (Ctrl+Shift+Enter) to grade your solution.</div>
+              </div>
+              <div class="terminal-body" id="ch-test-results" hidden>
+                <div class="term-muted">Run tests to check your code against all edge cases.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODE 2: SYNTAX RECALL DRILLS -->
+      <section id="view-drills" class="view">
+        <div class="centered-container">
+          <div class="section-intro">
+            <div>
+              <h1>Syntax Recall Drills</h1>
+              <p>Short muscle-memory exercises so you stop freezing on blank editors. Write the exact JS syntax from memory.</p>
+            </div>
+            <div class="drill-nav-info">
+              <span id="drill-counter">Drill 1 / 12</span>
+            </div>
+          </div>
+
+          <div class="drill-card">
+            <div class="drill-meta">
+              <span class="chapter-tag" id="drill-chapter">2.4</span>
+              <span class="diff-badge" id="drill-topic">Variables</span>
+              <span class="solved-badge" id="drill-solved-badge" hidden>Completed</span>
+            </div>
+            <h2 id="drill-title">Drill title</h2>
+            <p id="drill-prompt" class="drill-prompt"></p>
+
+            <div class="drill-editor-wrap">
+              <textarea
+                id="drill-editor"
+                class="code-editor drill-textarea"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                rows="6"
+                aria-label="Syntax drill editor"
+              ></textarea>
+            </div>
+
+            <div class="drill-actions">
+              <div class="left-btns">
+                <button class="btn btn-primary" id="btn-check-drill" type="button">Check Syntax</button>
+                <button class="btn btn-secondary" id="btn-drill-hint" type="button">Syntax Hint</button>
+                <button class="btn btn-ghost" id="btn-drill-answer" type="button">Reveal Answer</button>
+              </div>
+              <div class="right-btns">
+                <button class="btn btn-ghost" id="btn-drill-prev" type="button">← Prev</button>
+                <button class="btn btn-secondary" id="btn-drill-next" type="button">Next →</button>
+              </div>
+            </div>
+
+            <div class="drill-feedback" id="drill-feedback" hidden></div>
+          </div>
+
+          <div class="drill-dots" id="drill-dots"></div>
+        </div>
+      </section>
+
+      <!-- MODE 3: OUTPUT QUIZZES -->
+      <section id="view-quizzes" class="view">
+        <div class="centered-container">
+          <div class="section-intro">
+            <div>
+              <h1>Output &amp; Concept Quizzes</h1>
+              <p>Predict what JavaScript actually outputs—covering type coercion, comparisons, prefix/postfix, and conditionals.</p>
+            </div>
+            <div class="quiz-controls">
+              <select id="quiz-filter" class="select-input" aria-label="Filter quizzes">
+                <option value="all">All Questions (24)</option>
+                <option value="basics">Intro, Strict & Variables</option>
+                <option value="types">Types & Conversions</option>
+                <option value="operators">Operators & Maths</option>
+                <option value="comparisons">Comparisons</option>
+                <option value="conditionals">Conditionals (if / ?)</option>
+              </select>
+              <span id="quiz-counter" class="counter-pill">1 / 24</span>
+            </div>
+          </div>
+
+          <div class="quiz-card">
+            <div class="drill-meta">
+              <span class="chapter-tag" id="quiz-chapter">2.7</span>
+              <span class="diff-badge" id="quiz-topic">Type Conversions</span>
+              <span class="solved-badge" id="quiz-answered-badge" hidden>Answered</span>
+            </div>
+
+            <h2 id="quiz-question" class="quiz-question">Question</h2>
+            <pre class="quiz-code" id="quiz-code" hidden></pre>
+
+            <div class="quiz-options" id="quiz-options"></div>
+
+            <div class="quiz-explanation" id="quiz-explanation" hidden></div>
+
+            <div class="quiz-footer">
+              <button class="btn btn-ghost btn-sm" id="btn-quiz-to-term" type="button">Open Snippet in JS Terminal →</button>
+              <div class="right-btns">
+                <button class="btn btn-ghost" id="btn-quiz-prev" type="button">← Prev</button>
+                <button class="btn btn-primary" id="btn-quiz-next" type="button">Next →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODE 4: FREE JS TERMINAL / SANDBOX -->
+      <section id="view-terminal" class="view">
+        <div class="terminal-studio">
+          <div class="studio-left">
+            <div class="editor-toolbar">
+              <div class="file-tab">
+                <span class="dot-js"></span>
+                <span>scratchpad.js</span>
+              </div>
+              <div class="editor-actions">
+                <select id="sandbox-presets" class="select-input select-sm" aria-label="Load example snippet">
+                  <option value="">Load Practice Snippet...</option>
+                  <option value="conversions">Type Conversions Lab (2.7)</option>
+                  <option value="operators">Prefix / Postfix & Concatenation (2.8)</option>
+                  <option value="comparisons">Weird Comparisons: null vs 0 (2.9)</option>
+                  <option value="conditionals">Ternary & Conditional Branching (2.10)</option>
+                  <option value="interaction">Browser Interaction: prompt & confirm (2.6)</option>
+                </select>
+                <button class="btn btn-ghost btn-sm" id="btn-sandbox-clear-code" type="button">Clear</button>
+                <button class="btn btn-primary btn-sm" id="btn-sandbox-run" type="button">▶ Run Script (Ctrl+Enter)</button>
+              </div>
+            </div>
+            <div class="editor-container">
+              <div class="line-numbers" id="sb-line-numbers" aria-hidden="true">1</div>
+              <textarea
+                id="sb-editor"
+                class="code-editor"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                aria-label="Sandbox script editor"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="studio-right">
+            <div class="terminal-header">
+              <div class="terminal-tabs">
+                <span class="term-title">Interactive Console (REPL)</span>
+              </div>
+              <div class="terminal-meta">
+                <button class="btn btn-ghost btn-xs" id="btn-repl-clear" type="button">Clear Console</button>
+              </div>
+            </div>
+            <div class="repl-output" id="repl-output"></div>
+            <form class="repl-input-row" id="repl-form">
+              <span class="repl-prompt">&gt;</span>
+              <input
+                type="text"
+                id="repl-input"
+                class="repl-input"
+                placeholder="Type any JS expression (e.g. Number('42'), typeof null, 2 + '2') and press Enter..."
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button class="btn btn-secondary btn-sm" type="submit">Eval</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ROADMAP MODAL -->
+  <div class="modal-backdrop" id="roadmap-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="roadmap-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="roadmap-title">Your Active Syllabus Scope (javascript.info)</h2>
+          <p>Exercises here strictly stick to chapters you've completed so far—nothing ahead of 2.10.</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-close-roadmap" type="button">✕</button>
+      </div>
+      <div class="roadmap-body" id="roadmap-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-danger-ghost btn-sm" id="btn-reset-progress" type="button">Reset Saved Progress</button>
+        <button class="btn btn-primary btn-sm" id="btn-done-roadmap" type="button">Back to Practice</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,794 @@
+import { SYLLABUS_GROUPS } from "./data/syllabus.js";
+import { CHALLENGES, SYNTAX_DRILLS } from "./data/challenges.js";
+import { QUIZZES } from "./data/quizzes.js";
+import {
+  runInSandbox,
+  gradeChallenge,
+  createReplSession,
+  formatDisplay
+} from "./runner.js";
+
+const STORAGE_KEY = "js_forge_progress_v1";
+
+const DEFAULT_STATE = {
+  mode: "challenges",
+  challengeId: CHALLENGES[0].id,
+  challengeFilter: "all",
+  savedCode: {},
+  solvedChallenges: [],
+  drillIndex: 0,
+  solvedDrills: [],
+  quizFilter: "all",
+  quizIndex: 0,
+  quizAnswers: {}
+};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(DEFAULT_STATE);
+    return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+  } catch {
+    return structuredClone(DEFAULT_STATE);
+  }
+}
+
+let state = loadState();
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+const repl = createReplSession();
+const replHistory = [];
+let replHistoryCursor = -1;
+
+// DOM Refs
+const modeTabs = document.querySelectorAll(".mode-tab");
+const views = {
+  challenges: document.getElementById("view-challenges"),
+  drills: document.getElementById("view-drills"),
+  quizzes: document.getElementById("view-quizzes"),
+  terminal: document.getElementById("view-terminal")
+};
+
+// Stats
+const statChallenges = document.getElementById("stat-challenges");
+const statDrills = document.getElementById("stat-drills");
+const statQuizzes = document.getElementById("stat-quizzes");
+
+function updateStats() {
+  statChallenges.textContent = `${state.solvedChallenges.length}/${CHALLENGES.length}`;
+  statDrills.textContent = `${state.solvedDrills.length}/${SYNTAX_DRILLS.length}`;
+  const correctQuizzes = QUIZZES.filter(
+    (q) => state.quizAnswers[q.id] === q.correctIndex
+  ).length;
+  statQuizzes.textContent = `${correctQuizzes}/${QUIZZES.length}`;
+}
+
+function switchMode(mode) {
+  state.mode = mode;
+  saveState();
+  modeTabs.forEach((btn) => {
+    const active = btn.dataset.mode === mode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  Object.entries(views).forEach(([key, el]) => {
+    el.classList.toggle("active", key === mode);
+  });
+}
+
+modeTabs.forEach((btn) => {
+  btn.addEventListener("click", () => switchMode(btn.dataset.mode));
+});
+
+// Helper: Editor line numbers & Tab key
+function syncLineNumbers(textarea, gutter) {
+  const lines = textarea.value.split("\n").length;
+  let out = "";
+  for (let i = 1; i <= lines; i++) {
+    out += i + (i < lines ? "\n" : "");
+  }
+  gutter.textContent = out;
+  gutter.scrollTop = textarea.scrollTop;
+}
+
+function enhanceEditor(textarea, gutter, onRun, onTest) {
+  const update = () => syncLineNumbers(textarea, gutter);
+  textarea.addEventListener("input", update);
+  textarea.addEventListener("scroll", () => {
+    gutter.scrollTop = textarea.scrollTop;
+  });
+  textarea.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      textarea.value =
+        textarea.value.slice(0, start) + "  " + textarea.value.slice(end);
+      textarea.selectionStart = textarea.selectionEnd = start + 2;
+      textarea.dispatchEvent(new Event("input"));
+    } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      if (e.shiftKey && onTest) {
+        onTest();
+      } else if (onRun) {
+        onRun();
+      }
+    }
+  });
+  update();
+}
+
+// ==========================================
+// MODE 1: CODING CHALLENGES
+// ==========================================
+const challengeListEl = document.getElementById("challenge-list");
+const challengeFilterEl = document.getElementById("challenge-filter");
+const chChapterEl = document.getElementById("ch-chapter");
+const chDiffEl = document.getElementById("ch-diff");
+const chSolvedBadge = document.getElementById("ch-solved-badge");
+const chTitleEl = document.getElementById("ch-title");
+const chDescEl = document.getElementById("ch-desc");
+const chInputsEl = document.getElementById("ch-inputs");
+const chExpectedEl = document.getElementById("ch-expected");
+const chExamplesEl = document.getElementById("ch-examples");
+const hintBoxEl = document.getElementById("hint-box");
+const chEditor = document.getElementById("ch-editor");
+const chLineNumbers = document.getElementById("ch-line-numbers");
+const chTermOutput = document.getElementById("ch-terminal-output");
+const chTestResults = document.getElementById("ch-test-results");
+const testCountBadge = document.getElementById("test-count-badge");
+const execTimeEl = document.getElementById("exec-time");
+const termTabBtns = document.querySelectorAll(".term-tab");
+
+function getCurrentChallenge() {
+  return CHALLENGES.find((c) => c.id === state.challengeId) || CHALLENGES[0];
+}
+
+function setTerminalTab(tabName) {
+  termTabBtns.forEach((b) =>
+    b.classList.toggle("active", b.dataset.termTab === tabName)
+  );
+  chTermOutput.hidden = tabName !== "output";
+  chTestResults.hidden = tabName !== "tests";
+}
+
+termTabBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setTerminalTab(btn.dataset.termTab));
+});
+
+function renderChallengeList() {
+  const filter = state.challengeFilter;
+  const items = CHALLENGES.filter(
+    (c) => filter === "all" || c.category === filter
+  );
+  challengeListEl.innerHTML = "";
+
+  items.forEach((ch) => {
+    const isSolved = state.solvedChallenges.includes(ch.id);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `challenge-item${ch.id === state.challengeId ? " active" : ""}${
+      isSolved ? " solved" : ""
+    }`;
+    btn.innerHTML = `
+      <div>
+        <div class="ch-item-title">${ch.title}</div>
+        <div class="ch-item-meta">Ch. ${ch.chapter} · ${ch.difficulty}</div>
+      </div>
+      <span class="ch-status-dot">${isSolved ? "✓" : ""}</span>
+    `;
+    btn.addEventListener("click", () => {
+      state.challengeId = ch.id;
+      saveState();
+      renderChallengeList();
+      renderCurrentChallenge();
+    });
+    challengeListEl.appendChild(btn);
+  });
+}
+
+function renderCurrentChallenge() {
+  const ch = getCurrentChallenge();
+  chChapterEl.textContent = `Ch. ${ch.chapter}`;
+  chDiffEl.textContent = ch.difficulty;
+  chDiffEl.className = `diff-badge ${ch.difficulty}`;
+  chSolvedBadge.hidden = !state.solvedChallenges.includes(ch.id);
+
+  chTitleEl.textContent = ch.title;
+  chDescEl.innerHTML = ch.description.replace(/\n/g, "<br>");
+  chInputsEl.textContent = ch.providedCode;
+  chExpectedEl.textContent = ch.expectedText;
+
+  chExamplesEl.innerHTML = "";
+  ch.examples.forEach((ex) => {
+    const row = document.createElement("div");
+    row.className = "example-row";
+    row.innerHTML = `<strong>Input:</strong> ${escapeHtml(ex.input)}<br><strong>Output:</strong> ${escapeHtml(ex.output)}`;
+    chExamplesEl.appendChild(row);
+  });
+
+  hintBoxEl.hidden = true;
+  hintBoxEl.innerHTML = "";
+
+  chEditor.value = state.savedCode[ch.id] ?? ch.starterCode;
+  syncLineNumbers(chEditor, chLineNumbers);
+  testCountBadge.textContent = "";
+  execTimeEl.textContent = "";
+  chTermOutput.innerHTML = `<div class="term-muted">Press <strong>Run</strong> (Ctrl+Enter) to execute with sample inputs, or <strong>Run Tests</strong> (Ctrl+Shift+Enter) to grade all cases.</div>`;
+  chTestResults.innerHTML = `<div class="term-muted">Click <strong>Run Tests</strong> to verify all edge cases.</div>`;
+  setTerminalTab("output");
+}
+
+chEditor.addEventListener("input", () => {
+  const ch = getCurrentChallenge();
+  state.savedCode[ch.id] = chEditor.value;
+  saveState();
+});
+
+challengeFilterEl.value = state.challengeFilter;
+challengeFilterEl.addEventListener("change", () => {
+  state.challengeFilter = challengeFilterEl.value;
+  saveState();
+  renderChallengeList();
+});
+
+document.getElementById("btn-hint-1").addEventListener("click", () => {
+  const ch = getCurrentChallenge();
+  hintBoxEl.hidden = false;
+  hintBoxEl.innerHTML = `<strong>Concept Hint:</strong> ${escapeHtml(ch.hint1)}`;
+});
+
+document.getElementById("btn-hint-2").addEventListener("click", () => {
+  const ch = getCurrentChallenge();
+  hintBoxEl.hidden = false;
+  hintBoxEl.innerHTML = `<strong>Syntax Pattern:</strong><pre>${escapeHtml(ch.hint2)}</pre>`;
+});
+
+document.getElementById("btn-solution").addEventListener("click", () => {
+  const ch = getCurrentChallenge();
+  hintBoxEl.hidden = false;
+  hintBoxEl.innerHTML = `<strong>Reference Solution:</strong><pre>${escapeHtml(ch.solution)}</pre>`;
+});
+
+document.getElementById("btn-reset-code").addEventListener("click", () => {
+  const ch = getCurrentChallenge();
+  delete state.savedCode[ch.id];
+  saveState();
+  chEditor.value = ch.starterCode;
+  syncLineNumbers(chEditor, chLineNumbers);
+});
+
+document.getElementById("btn-clear-term").addEventListener("click", () => {
+  chTermOutput.innerHTML = `<div class="term-muted">Console cleared.</div>`;
+  execTimeEl.textContent = "";
+});
+
+async function runChallengeSample() {
+  const ch = getCurrentChallenge();
+  const sampleTest = ch.tests[0];
+  setTerminalTab("output");
+  chTermOutput.innerHTML = `<div class="term-line system">Running with sample case (${escapeHtml(sampleTest.label)})...</div>`;
+
+  const res = await runInSandbox({
+    code: chEditor.value,
+    inputs: sampleTest.inputs,
+    mockPrompt: sampleTest.mockPrompt,
+    mockConfirm: sampleTest.mockConfirm,
+    targetVars: [ch.targetVar]
+  });
+
+  execTimeEl.textContent = res.ms ? `${res.ms} ms` : "";
+
+  if (res.logs.length === 0 && res.ok) {
+    appendTermLine(
+      chTermOutput,
+      "system",
+      `(No console.log output. ${ch.targetVar} = ${formatDisplay(res.vars[ch.targetVar])})`
+    );
+  } else {
+    res.logs.forEach((l) => appendTermLine(chTermOutput, l.type, l.text));
+  }
+
+  if (!res.ok) {
+    appendTermLine(chTermOutput, "error", res.error);
+  } else {
+    appendTermLine(
+      chTermOutput,
+      "success",
+      `Done. ${ch.targetVar} => ${formatDisplay(res.vars[ch.targetVar])}`
+    );
+  }
+}
+
+async function runChallengeTests() {
+  const ch = getCurrentChallenge();
+  setTerminalTab("tests");
+  chTestResults.innerHTML = `<div class="term-muted">Running ${ch.tests.length} test cases...</div>`;
+
+  const results = await gradeChallenge(ch, chEditor.value);
+  const passed = results.filter((r) => r.pass).length;
+  testCountBadge.textContent = `(${passed}/${results.length})`;
+
+  chTestResults.innerHTML = "";
+  results.forEach((r, idx) => {
+    const card = document.createElement("div");
+    card.className = `test-case-card ${r.pass ? "pass" : "fail"}`;
+    card.innerHTML = `
+      <div class="test-case-head">
+        <span>Test ${idx + 1}: ${escapeHtml(r.label)}</span>
+        <span>${r.pass ? "PASS" : "FAIL"}</span>
+      </div>
+      <div class="test-case-detail">
+        Expected: <code>${escapeHtml(r.expected)}</code> · Got: <code>${escapeHtml(r.actual)}</code>
+      </div>
+    `;
+    chTestResults.appendChild(card);
+  });
+
+  if (passed === results.length) {
+    if (!state.solvedChallenges.includes(ch.id)) {
+      state.solvedChallenges.push(ch.id);
+      saveState();
+      updateStats();
+      renderChallengeList();
+      chSolvedBadge.hidden = false;
+    }
+    const banner = document.createElement("div");
+    banner.className = "term-line success";
+    banner.textContent = `All ${results.length} tests passed! Great job.`;
+    chTestResults.prepend(banner);
+  }
+}
+
+document.getElementById("btn-run-code").addEventListener("click", runChallengeSample);
+document.getElementById("btn-test-code").addEventListener("click", runChallengeTests);
+enhanceEditor(chEditor, chLineNumbers, runChallengeSample, runChallengeTests);
+
+// ==========================================
+// MODE 2: SYNTAX DRILLS
+// ==========================================
+const drillCounterEl = document.getElementById("drill-counter");
+const drillChapterEl = document.getElementById("drill-chapter");
+const drillTopicEl = document.getElementById("drill-topic");
+const drillSolvedBadge = document.getElementById("drill-solved-badge");
+const drillTitleEl = document.getElementById("drill-title");
+const drillPromptEl = document.getElementById("drill-prompt");
+const drillEditor = document.getElementById("drill-editor");
+const drillFeedbackEl = document.getElementById("drill-feedback");
+const drillDotsEl = document.getElementById("drill-dots");
+
+function renderDrill() {
+  const drill = SYNTAX_DRILLS[state.drillIndex] || SYNTAX_DRILLS[0];
+  drillCounterEl.textContent = `Drill ${state.drillIndex + 1} / ${SYNTAX_DRILLS.length}`;
+  drillChapterEl.textContent = `Ch. ${drill.chapter}`;
+  drillTopicEl.textContent = drill.topic;
+  drillSolvedBadge.hidden = !state.solvedDrills.includes(drill.id);
+  drillTitleEl.textContent = drill.title;
+  drillPromptEl.textContent = drill.prompt;
+  drillEditor.value = drill.starterCode;
+  drillFeedbackEl.hidden = true;
+  drillFeedbackEl.className = "drill-feedback";
+
+  drillDotsEl.innerHTML = "";
+  SYNTAX_DRILLS.forEach((d, idx) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.textContent = String(idx + 1);
+    dot.className = `drill-dot${idx === state.drillIndex ? " active" : ""}${
+      state.solvedDrills.includes(d.id) ? " done" : ""
+    }`;
+    dot.addEventListener("click", () => {
+      state.drillIndex = idx;
+      saveState();
+      renderDrill();
+    });
+    drillDotsEl.appendChild(dot);
+  });
+}
+
+async function checkDrill() {
+  const drill = SYNTAX_DRILLS[state.drillIndex];
+  const code = drillEditor.value;
+  const targetNames = [
+    ...new Set(
+      [...code.matchAll(/\b(?:let|const|var)\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1])
+    )
+  ];
+
+  const evalRes = await runInSandbox({
+    code,
+    mockPrompt: "Delhi",
+    mockConfirm: true,
+    targetVars: targetNames
+  });
+
+  if (!evalRes.ok) {
+    drillFeedbackEl.hidden = false;
+    drillFeedbackEl.className = "drill-feedback fail";
+    drillFeedbackEl.textContent = evalRes.error;
+    return;
+  }
+
+  const verdict = drill.validate(code, evalRes);
+  drillFeedbackEl.hidden = false;
+  drillFeedbackEl.className = `drill-feedback ${verdict.ok ? "pass" : "fail"}`;
+  drillFeedbackEl.textContent = verdict.msg;
+
+  if (verdict.ok && !state.solvedDrills.includes(drill.id)) {
+    state.solvedDrills.push(drill.id);
+    saveState();
+    updateStats();
+    drillSolvedBadge.hidden = false;
+    renderDrill();
+    drillEditor.value = code;
+    drillFeedbackEl.hidden = false;
+    drillFeedbackEl.className = "drill-feedback pass";
+    drillFeedbackEl.textContent = verdict.msg;
+  }
+}
+
+document.getElementById("btn-check-drill").addEventListener("click", checkDrill);
+document.getElementById("btn-drill-hint").addEventListener("click", () => {
+  const drill = SYNTAX_DRILLS[state.drillIndex];
+  drillFeedbackEl.hidden = false;
+  drillFeedbackEl.className = "drill-feedback";
+  drillFeedbackEl.textContent = `Hint: ${drill.hint}`;
+});
+document.getElementById("btn-drill-answer").addEventListener("click", () => {
+  const drill = SYNTAX_DRILLS[state.drillIndex];
+  drillFeedbackEl.hidden = false;
+  drillFeedbackEl.className = "drill-feedback";
+  drillFeedbackEl.innerHTML = `<strong>Expected Syntax:</strong><pre class="quiz-code" style="margin:8px 0 0">${escapeHtml(
+    drill.answer
+  )}</pre>`;
+});
+document.getElementById("btn-drill-prev").addEventListener("click", () => {
+  state.drillIndex =
+    (state.drillIndex - 1 + SYNTAX_DRILLS.length) % SYNTAX_DRILLS.length;
+  saveState();
+  renderDrill();
+});
+document.getElementById("btn-drill-next").addEventListener("click", () => {
+  state.drillIndex = (state.drillIndex + 1) % SYNTAX_DRILLS.length;
+  saveState();
+  renderDrill();
+});
+drillEditor.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    checkDrill();
+  }
+});
+
+// ==========================================
+// MODE 3: QUIZZES
+// ==========================================
+const quizFilterEl = document.getElementById("quiz-filter");
+const quizCounterEl = document.getElementById("quiz-counter");
+const quizChapterEl = document.getElementById("quiz-chapter");
+const quizTopicEl = document.getElementById("quiz-topic");
+const quizAnsweredBadge = document.getElementById("quiz-answered-badge");
+const quizQuestionEl = document.getElementById("quiz-question");
+const quizCodeEl = document.getElementById("quiz-code");
+const quizOptionsEl = document.getElementById("quiz-options");
+const quizExplanationEl = document.getElementById("quiz-explanation");
+const btnQuizToTerm = document.getElementById("btn-quiz-to-term");
+
+function getFilteredQuizzes() {
+  if (state.quizFilter === "all") return QUIZZES;
+  return QUIZZES.filter((q) => q.category === state.quizFilter);
+}
+
+function renderQuiz() {
+  const list = getFilteredQuizzes();
+  if (state.quizIndex >= list.length) state.quizIndex = 0;
+  const q = list[state.quizIndex];
+
+  quizCounterEl.textContent = `${state.quizIndex + 1} / ${list.length}`;
+  quizChapterEl.textContent = `Ch. ${q.chapter}`;
+  quizTopicEl.textContent = q.topic;
+  quizQuestionEl.textContent = q.question;
+
+  if (q.code) {
+    quizCodeEl.hidden = false;
+    quizCodeEl.textContent = q.code;
+  } else {
+    quizCodeEl.hidden = true;
+  }
+  btnQuizToTerm.hidden = !q.code;
+
+  const chosen = state.quizAnswers[q.id];
+  const answered = chosen !== undefined;
+  quizAnsweredBadge.hidden = !answered;
+
+  quizOptionsEl.innerHTML = "";
+  const keys = ["A", "B", "C", "D"];
+  q.options.forEach((opt, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "quiz-option";
+    if (answered) {
+      btn.disabled = true;
+      if (idx === q.correctIndex) btn.classList.add("correct");
+      else if (idx === chosen) btn.classList.add("wrong");
+    }
+    btn.innerHTML = `<span class="option-key">${keys[idx]}</span><span>${escapeHtml(
+      opt
+    )}</span>`;
+    btn.addEventListener("click", () => {
+      state.quizAnswers[q.id] = idx;
+      saveState();
+      updateStats();
+      renderQuiz();
+    });
+    quizOptionsEl.appendChild(btn);
+  });
+
+  if (answered) {
+    const isCorrect = chosen === q.correctIndex;
+    quizExplanationEl.hidden = false;
+    quizExplanationEl.className = `quiz-explanation ${isCorrect ? "pass" : "fail"}`;
+    quizExplanationEl.innerHTML = `<strong>${
+      isCorrect ? "Correct!" : "Not quite."
+    }</strong> ${escapeHtml(q.explanation)}`;
+  } else {
+    quizExplanationEl.hidden = true;
+  }
+}
+
+quizFilterEl.value = state.quizFilter;
+quizFilterEl.addEventListener("change", () => {
+  state.quizFilter = quizFilterEl.value;
+  state.quizIndex = 0;
+  saveState();
+  renderQuiz();
+});
+
+document.getElementById("btn-quiz-prev").addEventListener("click", () => {
+  const list = getFilteredQuizzes();
+  state.quizIndex = (state.quizIndex - 1 + list.length) % list.length;
+  saveState();
+  renderQuiz();
+});
+
+document.getElementById("btn-quiz-next").addEventListener("click", () => {
+  const list = getFilteredQuizzes();
+  state.quizIndex = (state.quizIndex + 1) % list.length;
+  saveState();
+  renderQuiz();
+});
+
+btnQuizToTerm.addEventListener("click", () => {
+  const list = getFilteredQuizzes();
+  const q = list[state.quizIndex];
+  if (q && q.code) {
+    sbEditor.value = q.code;
+    syncLineNumbers(sbEditor, sbLineNumbers);
+    switchMode("terminal");
+  }
+});
+
+// ==========================================
+// MODE 4: FREE TERMINAL & SCRATCHPAD
+// ==========================================
+const sbEditor = document.getElementById("sb-editor");
+const sbLineNumbers = document.getElementById("sb-line-numbers");
+const sbPresets = document.getElementById("sandbox-presets");
+const replOutput = document.getElementById("repl-output");
+const replForm = document.getElementById("repl-form");
+const replInput = document.getElementById("repl-input");
+
+const PRESETS = {
+  conversions: `"use strict";
+// Chapter 2.7: Type Conversions Lab
+console.log('Number("  42  ") =>', Number("  42  "));
+console.log('Number("42px")   =>', Number("42px"));
+console.log('Number(null)     =>', Number(null));
+console.log('Number(undefined)=>', Number(undefined));
+console.log('Boolean("0")     =>', Boolean("0"));
+console.log('Boolean(0)       =>', Boolean(0));`,
+  operators: `"use strict";
+// Chapter 2.8: Prefix/Postfix & Concatenation
+let a = 1, b = 1;
+let c = ++a;
+let d = b++;
+console.log({ a, b, c, d });
+
+console.log('2 + 2 + "1" =>', 2 + 2 + "1");
+console.log('"1" + 2 + 2 =>', "1" + 2 + 2);
+console.log('+"10" + +"5" =>', +"10" + +"5");`,
+  comparisons: `"use strict";
+// Chapter 2.9: Weird Comparisons
+console.log('"2" > "12"     =>', "2" > "12");
+console.log('null > 0       =>', null > 0);
+console.log('null == 0      =>', null == 0);
+console.log('null >= 0      =>', null >= 0);
+console.log('null == undef  =>', null == undefined);
+console.log('null === undef =>', null === undefined);`,
+  conditionals: `"use strict";
+// Chapter 2.10: Branching with if / ?
+let score = 82;
+let grade =
+  score >= 90 ? "S" :
+  score >= 75 ? "A" :
+  score >= 50 ? "B" :
+  "Fail";
+console.log(\`Score \${score} -> Grade \${grade}\`);`,
+  interaction: `"use strict";
+// Chapter 2.6: Browser Interaction
+let user = prompt("What is your name?", "Arnav");
+let ready = confirm(\`Start practicing JavaScript, \${user}?\`);
+alert(ready ? "Awesome! Let's go." : "Take your time!");`
+};
+
+sbEditor.value = PRESETS.conversions;
+appendTermLine(
+  replOutput,
+  "system",
+  "JS Forge Interactive Terminal ready (Ch. 1.1 – 2.10). Run the left script or type commands below! Type .clear to clear."
+);
+
+function runSandboxScript() {
+  appendTermLine(replOutput, "system", "--- Running scratchpad.js ---");
+  const res = repl.runScript(sbEditor.value, (l) => {
+    appendTermLine(replOutput, l.type, l.text);
+  });
+  if (!res.ok) {
+    appendTermLine(replOutput, "error", res.error);
+  } else {
+    appendTermLine(replOutput, "success", `Finished in ${res.ms} ms`);
+  }
+  replOutput.scrollTop = replOutput.scrollHeight;
+}
+
+sbPresets.addEventListener("change", () => {
+  if (sbPresets.value && PRESETS[sbPresets.value]) {
+    sbEditor.value = PRESETS[sbPresets.value];
+    syncLineNumbers(sbEditor, sbLineNumbers);
+  }
+});
+
+document.getElementById("btn-sandbox-run").addEventListener("click", runSandboxScript);
+document.getElementById("btn-sandbox-clear-code").addEventListener("click", () => {
+  sbEditor.value = `"use strict";\n`;
+  syncLineNumbers(sbEditor, sbLineNumbers);
+});
+document.getElementById("btn-repl-clear").addEventListener("click", () => {
+  repl.resetRepl();
+  replOutput.innerHTML = "";
+  appendTermLine(replOutput, "system", "Console and REPL variables cleared.");
+});
+
+enhanceEditor(sbEditor, sbLineNumbers, runSandboxScript);
+
+replForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const cmd = replInput.value.trim();
+  if (!cmd) return;
+  replHistory.unshift(cmd);
+  replHistoryCursor = -1;
+  replInput.value = "";
+
+  if (cmd === ".clear" || cmd === "clear") {
+    repl.resetRepl();
+    replOutput.innerHTML = "";
+    appendTermLine(replOutput, "system", "Console cleared.");
+    return;
+  }
+
+  appendTermLine(replOutput, "log", `> ${cmd}`);
+  const res = repl.evalReplLine(cmd);
+  res.logs.forEach((l) => appendTermLine(replOutput, l.type, l.text));
+  if (!res.ok) {
+    appendTermLine(replOutput, "error", res.error);
+  } else if (res.hasValue) {
+    appendTermLine(replOutput, "system", `<- ${formatDisplay(res.value)}`);
+  }
+  replOutput.scrollTop = replOutput.scrollHeight;
+});
+
+replInput.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowUp") {
+    if (replHistoryCursor + 1 < replHistory.length) {
+      e.preventDefault();
+      replHistoryCursor++;
+      replInput.value = replHistory[replHistoryCursor];
+    }
+  } else if (e.key === "ArrowDown") {
+    if (replHistoryCursor > 0) {
+      e.preventDefault();
+      replHistoryCursor--;
+      replInput.value = replHistory[replHistoryCursor];
+    } else if (replHistoryCursor === 0) {
+      e.preventDefault();
+      replHistoryCursor = -1;
+      replInput.value = "";
+    }
+  }
+});
+
+// ==========================================
+// ROADMAP MODAL
+// ==========================================
+const roadmapModal = document.getElementById("roadmap-modal");
+const roadmapBody = document.getElementById("roadmap-body");
+
+function renderRoadmap() {
+  roadmapBody.innerHTML = "";
+  SYLLABUS_GROUPS.forEach((grp) => {
+    const section = document.createElement("div");
+    section.className = "roadmap-group";
+    section.innerHTML = `<h3>${escapeHtml(grp.title)}</h3>`;
+    const grid = document.createElement("div");
+    grid.className = "roadmap-grid";
+
+    grp.items.forEach((item) => {
+      const card = document.createElement("div");
+      card.className = `roadmap-item ${item.unlocked ? "unlocked" : "locked"}`;
+      card.innerHTML = `<span>${item.unlocked ? "✅" : "🔒"}</span><span><strong>${escapeHtml(
+        item.id
+      )}</strong> ${escapeHtml(item.name)}</span>`;
+      grid.appendChild(card);
+    });
+
+    section.appendChild(grid);
+    roadmapBody.appendChild(section);
+  });
+}
+
+document.getElementById("btn-roadmap").addEventListener("click", () => {
+  renderRoadmap();
+  roadmapModal.hidden = false;
+});
+document.getElementById("btn-close-roadmap").addEventListener("click", () => {
+  roadmapModal.hidden = true;
+});
+document.getElementById("btn-done-roadmap").addEventListener("click", () => {
+  roadmapModal.hidden = true;
+});
+document.getElementById("btn-reset-progress").addEventListener("click", () => {
+  if (confirm("Reset all solved challenges, drill checks, and quiz answers?")) {
+    state = structuredClone(DEFAULT_STATE);
+    saveState();
+    updateStats();
+    renderChallengeList();
+    renderCurrentChallenge();
+    renderDrill();
+    renderQuiz();
+    roadmapModal.hidden = true;
+  }
+});
+roadmapModal.addEventListener("click", (e) => {
+  if (e.target === roadmapModal) roadmapModal.hidden = true;
+});
+
+// Utilities
+function appendTermLine(container, type, text) {
+  const div = document.createElement("div");
+  div.className = `term-line ${type}`;
+  div.textContent = text;
+  container.appendChild(div);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+// Initialize app
+updateStats();
+switchMode(state.mode);
+renderChallengeList();
+renderCurrentChallenge();
+renderDrill();
+renderQuiz();
